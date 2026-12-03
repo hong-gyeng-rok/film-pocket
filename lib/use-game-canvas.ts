@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { LCD } from "@/lib/dmg";
 import { useLatest } from "@/lib/use-latest";
 
@@ -109,10 +109,28 @@ function attachInput(el: HTMLElement) {
     state.keys.delete(event.key);
   };
 
-  el.addEventListener("pointerdown", onDown);
-  el.addEventListener("pointermove", onMove);
-  el.addEventListener("pointerup", onUp);
-  el.addEventListener("pointercancel", onUp);
+  const armAt = performance.now() + 280;
+  const armed = () => performance.now() >= armAt;
+  const onDownArmed = (event: PointerEvent) => {
+    if (!armed()) return;
+    onDown(event);
+  };
+  const onMoveArmed = (event: PointerEvent) => {
+    if (!armed()) return;
+    onMove(event);
+  };
+  const onUpArmed = (event: PointerEvent) => {
+    if (!state.down || !armed()) {
+      state.down = false;
+      return;
+    }
+    onUp(event);
+  };
+
+  el.addEventListener("pointerdown", onDownArmed);
+  el.addEventListener("pointermove", onMoveArmed);
+  el.addEventListener("pointerup", onUpArmed);
+  el.addEventListener("pointercancel", onUpArmed);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
 
@@ -137,10 +155,10 @@ function attachInput(el: HTMLElement) {
       return snap;
     },
     destroy() {
-      el.removeEventListener("pointerdown", onDown);
-      el.removeEventListener("pointermove", onMove);
-      el.removeEventListener("pointerup", onUp);
-      el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("pointerdown", onDownArmed);
+      el.removeEventListener("pointermove", onMoveArmed);
+      el.removeEventListener("pointerup", onUpArmed);
+      el.removeEventListener("pointercancel", onUpArmed);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     },
@@ -155,7 +173,7 @@ export function useGameCanvas(
   const pausedRef = useLatest(paused);
   const onFrameRef = useLatest(onFrame);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d", { alpha: false });
@@ -201,12 +219,14 @@ export function useGameCanvas(
       });
     }
 
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
+    const frame = (now: number) => {
       const rect = canvas.getBoundingClientRect();
+      const parent = canvas.parentElement;
+      const capW = parent && parent.clientWidth > 2 ? parent.clientWidth : rect.width;
+      const capH = parent && parent.clientHeight > 2 ? parent.clientHeight : rect.height;
       const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
-      const w = Math.max(1, rect.width);
-      const h = Math.max(1, rect.height);
+      const w = Math.max(1, Math.min(rect.width || capW, capW || rect.width));
+      const h = Math.max(1, Math.min(rect.height || capH, capH || rect.height));
       pixel = Math.max(1, Math.floor(Math.min(w / 160, h / 144)));
       const bw = Math.max(1, Math.floor(w / pixel));
       const bh = Math.max(1, Math.floor(h / pixel));
@@ -242,6 +262,12 @@ export function useGameCanvas(
       ctx.drawImage(off, 0, 0, bw * pixel, bh * pixel);
     };
 
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      frame(now);
+    };
+
+    frame(performance.now());
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);

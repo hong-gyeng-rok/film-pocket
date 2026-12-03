@@ -90,22 +90,26 @@ export function RunnerGame({ paused, onScore, onRestart }: GameProps) {
 
     ctx.fillStyle = LCD;
     ctx.fillRect(0, 0, w, h);
-    const laneW = (w - 32) / 3;
+    const margin = 8;
+    const gap = 4;
+    const laneW = Math.max(12, (w - margin * 2 - gap * 2) / 3);
+    const laneLeft = (lane: number) => margin + lane * (laneW + gap);
     for (let i = 0; i < 3; i += 1) {
       ctx.fillStyle = i === 1 ? SOFT : LCD;
-      ctx.fillRect(16 + i * laneW, 0, laneW - 8, h);
+      ctx.fillRect(laneLeft(i), 0, laneW, h);
     }
     for (const obs of world.obs) {
-      const x = 16 + obs.lane * laneW + 10;
+      const x = laneLeft(obs.lane) + 4;
       ctx.fillStyle = obs.kind === "hurdle" ? MID : INK;
       const oh = obs.kind === "hurdle" ? 22 : 46;
-      ctx.fillRect(x, obs.y, laneW - 28, oh);
+      ctx.fillRect(x, obs.y, Math.max(8, laneW - 8), oh);
     }
-    const px = 16 + world.x * laneW + laneW / 2;
-    const py = h * 0.78 - world.jump;
+    const bodyW = Math.min(28, laneW - 6);
+    const px = Math.min(w - bodyW / 2, Math.max(bodyW / 2, laneLeft(world.x) + laneW / 2));
+    const py = Math.min(h - 8, Math.max(bodyW, h * 0.78 - world.jump));
     ctx.fillStyle = INK;
-    ctx.fillRect(px - 16, py - 8, 32, 36);
-    blitFit(ctx, ACTORS.face, px, py - 20, 28);
+    ctx.fillRect(px - bodyW / 2, py - 8, bodyW, 36);
+    blitFit(ctx, ACTORS.face, px, py - Math.min(12, bodyW * 0.35), Math.min(26, bodyW));
     ctx.fillStyle = INK;
     ctx.font = "700 28px Galmuri11, sans-serif";
     ctx.textAlign = "center";

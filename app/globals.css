@@ -205,7 +205,10 @@ a {
 }
 
 .stage > * {
-  animation: gb-wipe 160ms steps(5, end);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
 }
 
 .stage-scroll {
@@ -219,6 +222,8 @@ a {
   display: block;
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   touch-action: none;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
