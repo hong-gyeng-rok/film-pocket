@@ -6,6 +6,7 @@ import { Hint, ResultCard } from "@/components/result-card";
 import { fx } from "@/lib/feedback";
 import { INK, LCD, MID, SOFT, blitFit } from "@/lib/dmg";
 import { ACTORS } from "@/lib/glyphs";
+import { runnerFrame, stepJump } from "@/lib/runner-layout";
 import type { GameProps } from "@/lib/types";
 import { useGameCanvas } from "@/lib/use-game-canvas";
 
@@ -18,6 +19,7 @@ type World = {
   obs: Obs[];
   spawn: number;
   dist: number;
+  age: number;
   score: number;
   dead: boolean;
   reported: boolean;
@@ -32,28 +34,30 @@ export function RunnerGame({ paused, onScore, onRestart }: GameProps) {
   const canvasRef = useGameCanvas(paused, ({ ctx, w, h, dt, running, input }) => {
     let world = worldRef.current;
     if (!world) {
-      world = { lane: 1, x: 1, jump: 0, vy: 0, obs: [], spawn: 0.4, dist: 0, score: 0, dead: false, reported: false, started: false };
+      world = { lane: 1, x: 1, jump: 0, vy: 0, obs: [], spawn: 0.4, dist: 0, age: 0, score: 0, dead: false, reported: false, started: false };
       worldRef.current = world;
     }
     if (running && !world.dead) {
-      if (input.swipe === "left" || input.key === "ArrowLeft") {
+      world.age += dt;
+      const armed = world.age > 0.2;
+      if (armed && (input.swipe === "left" || input.key === "ArrowLeft")) {
         world.lane = Math.max(0, world.lane - 1);
         world.started = true;
       }
-      if (input.swipe === "right" || input.key === "ArrowRight") {
+      if (armed && (input.swipe === "right" || input.key === "ArrowRight")) {
         world.lane = Math.min(2, world.lane + 1);
         world.started = true;
       }
-      if ((input.swipe === "up" || input.key === "ArrowUp" || input.key === " ") && world.jump <= 0) {
-        world.vy = -720;
+      const takeoff = armed && (input.swipe === "up" || input.key === "ArrowUp" || input.key === " ") && world.jump <= 0;
+      if (takeoff) {
         world.started = true;
         fx("tap");
       }
-      if (!world.started && (input.pressed || input.swipe)) world.started = true;
+      if (armed && !world.started && (input.pressed || input.swipe)) world.started = true;
       if (world.started) {
-        world.vy += 1800 * dt;
-        world.jump = Math.max(0, world.jump + world.vy * dt);
-        if (world.jump <= 0) world.vy = 0;
+        const step = stepJump(world.jump, world.vy, dt, takeoff);
+        world.jump = step.jump;
+        world.vy = step.vy;
         world.x += (world.lane - world.x) * Math.min(1, dt * 12);
         const speed = 260 + world.score * 4;
         world.dist += speed * dt;
@@ -70,7 +74,7 @@ export function RunnerGame({ paused, onScore, onRestart }: GameProps) {
           world.obs.push({ lane, y: -40, kind: Math.random() < 0.35 ? "hurdle" : "block" });
         }
         for (const obs of world.obs) obs.y += speed * dt;
-        const py = h * 0.78;
+        const py = runnerFrame(w, h, world.x, world.jump).foot;
         const playerLane = Math.round(world.x);
         for (const obs of world.obs) {
           if (obs.lane !== playerLane) continue;
@@ -90,26 +94,20 @@ export function RunnerGame({ paused, onScore, onRestart }: GameProps) {
 
     ctx.fillStyle = LCD;
     ctx.fillRect(0, 0, w, h);
-    const margin = 8;
-    const gap = 4;
-    const laneW = Math.max(12, (w - margin * 2 - gap * 2) / 3);
-    const laneLeft = (lane: number) => margin + lane * (laneW + gap);
+    const frame = runnerFrame(w, h, world.x, world.jump);
     for (let i = 0; i < 3; i += 1) {
       ctx.fillStyle = i === 1 ? SOFT : LCD;
-      ctx.fillRect(laneLeft(i), 0, laneW, h);
+      ctx.fillRect(frame.laneLeft(i), 0, frame.laneW, h);
     }
     for (const obs of world.obs) {
-      const x = laneLeft(obs.lane) + 4;
+      const x = frame.laneLeft(obs.lane) + 6;
       ctx.fillStyle = obs.kind === "hurdle" ? MID : INK;
-      const oh = obs.kind === "hurdle" ? 22 : 46;
-      ctx.fillRect(x, obs.y, Math.max(8, laneW - 8), oh);
+      const oh = obs.kind === "hurdle" ? 18 : 40;
+      ctx.fillRect(x, obs.y, Math.max(12, frame.laneW - 12), oh);
     }
-    const bodyW = Math.min(28, laneW - 6);
-    const px = Math.min(w - bodyW / 2, Math.max(bodyW / 2, laneLeft(world.x) + laneW / 2));
-    const py = Math.min(h - 8, Math.max(bodyW, h * 0.78 - world.jump));
     ctx.fillStyle = INK;
-    ctx.fillRect(px - bodyW / 2, py - 8, bodyW, 36);
-    blitFit(ctx, ACTORS.face, px, py - Math.min(12, bodyW * 0.35), Math.min(26, bodyW));
+    ctx.fillRect(frame.left, frame.top, frame.bodyW, frame.bodyH);
+    blitFit(ctx, ACTORS.face, frame.center, frame.top + 12, Math.min(22, frame.bodyW));
     ctx.fillStyle = INK;
     ctx.font = "700 28px Galmuri11, sans-serif";
     ctx.textAlign = "center";

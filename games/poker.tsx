@@ -11,6 +11,7 @@ import {
   continueHand,
   continueRunout,
   createMatch,
+  heldChips,
   raiseBounds,
   rebuy,
   type Card,
@@ -46,8 +47,9 @@ export function PokerGame({ paused, onScore, onProgress }: GameProps) {
 
   useEffect(() => {
     if (!table) return;
-    scoreRef.current(table.seats[0].stack);
-    progressRef.current(`${table.seats[0].stack.toLocaleString("ko-KR")}칩`);
+    const seat = table.seats[0];
+    progressRef.current(`${seat.stack.toLocaleString("ko-KR")}칩`);
+    scoreRef.current(heldChips(table.phase, seat.stack, seat.committed));
   }, [table, scoreRef, progressRef]);
 
   useEffect(() => {
@@ -116,8 +118,8 @@ export function PokerGame({ paused, onScore, onProgress }: GameProps) {
   return (
     <div className="scroll-pad">
       <style>{`
-        .pk-card { display:inline-flex; width:46px; height:64px; flex-direction:column; align-items:center; justify-content:space-between; border:3px solid #0f380f; background:#9bbc0f; padding:3px 0; animation: gb-wipe 160ms steps(4, end); }
-        .pk-card.back { background:#306230; box-shadow:inset 0 0 0 4px #0f380f; }
+        .pk-card { display:inline-flex; width:46px; height:64px; flex-direction:column; align-items:center; justify-content:space-between; border:3px solid var(--dmg-ink); background:var(--dmg-lcd); padding:3px 0; }
+        .pk-card.back { background:var(--dmg-mid); box-shadow:inset 0 0 0 4px var(--dmg-ink); }
         .pk-card b { font-size:13px; line-height:1; }
         .turn-live { animation: gb-blink 0.9s steps(1) infinite; }
       `}</style>
@@ -175,7 +177,7 @@ export function PokerGame({ paused, onScore, onProgress }: GameProps) {
           <label className="text-xs font-bold">
             레이즈 {raiseTo}
             <input
-              className="mt-1 w-full accent-[#0f380f]"
+              className="mt-1 w-full"
               type="range"
               min={bounds.minTo}
               max={bounds.maxTo}

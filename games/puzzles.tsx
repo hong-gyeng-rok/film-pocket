@@ -7,6 +7,7 @@ import { createNonogram } from "@/lib/nonogram";
 import { INK, LCD, MID, SOFT } from "@/lib/dmg";
 import { hashString, localDateKey, mulberry32 } from "@/lib/rng";
 import { createSudoku } from "@/lib/sudoku";
+import { sudokuBoxClass } from "@/lib/sudoku-grid";
 import { writeBlob } from "@/lib/storage";
 import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
@@ -251,12 +252,10 @@ function Sudoku({ save, setSave, mode }: { save: Save; setSave: (save: Save) => 
             <button
               key={index}
               type="button"
-              className={`cell-btn aspect-square text-sm ${conflict ? "gb-blink" : ""}`}
+              className={`cell-btn aspect-square text-sm ${sudokuBoxClass(index)} ${conflict ? "gb-blink" : ""}`}
               style={{
                 background: index === picked ? INK : given ? SOFT : LCD,
                 color: index === picked ? LCD : conflict ? MID : INK,
-                borderRightWidth: index % 3 === 2 ? 2 : 1,
-                borderBottomWidth: Math.floor(index / 9) % 3 === 2 ? 2 : 1,
               }}
               onClick={() => setPicked(index)}
             >

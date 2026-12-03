@@ -1,19 +1,78 @@
-/** Original Game Boy DMG green. Keep these four hex values in sync with app/globals.css. */
-export const INK = "#0F380F";
-export const MID = "#306230";
-export const SOFT = "#8BAC0F";
-export const LCD = "#9BBC0F";
+/** Four-shade palettes. Canvas code reads the live INK/MID/SOFT/LCD bindings. */
 
-export const DMG = [INK, MID, SOFT, LCD] as const;
+export type ThemeId = "dmg" | "pocket" | "amber" | "mist";
 
-const SHADE: Record<string, string> = {
-  "1": INK,
-  "2": MID,
-  "3": SOFT,
-  "4": LCD,
+export type Palette = {
+  id: ThemeId;
+  name: string;
+  ink: string;
+  mid: string;
+  soft: string;
+  lcd: string;
 };
 
-/** CSS pixels per internal LCD pixel, including rotation. */
+export const THEMES: Record<ThemeId, Palette> = {
+  dmg: { id: "dmg", name: "포켓 그린", ink: "#0F380F", mid: "#306230", soft: "#8BAC0F", lcd: "#9BBC0F" },
+  pocket: { id: "pocket", name: "포켓 그레이", ink: "#141414", mid: "#555555", soft: "#A3A3A3", lcd: "#E8E8E8" },
+  amber: { id: "amber", name: "호박", ink: "#2A1800", mid: "#6B4510", soft: "#C49A45", lcd: "#F6E2A8" },
+  mist: { id: "mist", name: "안개", ink: "#102028", mid: "#245066", soft: "#7EADC2", lcd: "#D7E7EF" },
+};
+
+export const THEME_KEY = "film-pocket-theme";
+
+export let INK = THEMES.dmg.ink;
+export let MID = THEMES.dmg.mid;
+export let SOFT = THEMES.dmg.soft;
+export let LCD = THEMES.dmg.lcd;
+
+let themeId: ThemeId = "dmg";
+const listeners = new Set<() => void>();
+
+export function shadeColor(token: string) {
+  if (token === "1") return INK;
+  if (token === "2") return MID;
+  if (token === "3") return SOFT;
+  if (token === "4") return LCD;
+  return "";
+}
+
+export function isThemeId(value: string | null | undefined): value is ThemeId {
+  return value === "dmg" || value === "pocket" || value === "amber" || value === "mist";
+}
+
+export function getThemeId() {
+  return themeId;
+}
+
+export function readTheme(storage: { getItem(key: string): string | null } | null | undefined): ThemeId {
+  const stored = storage?.getItem(THEME_KEY);
+  return isThemeId(stored) ? stored : "dmg";
+}
+
+export function applyTheme(id: ThemeId, storage?: { setItem(key: string, value: string): void } | null) {
+  const theme = THEMES[id] ?? THEMES.dmg;
+  themeId = theme.id;
+  INK = theme.ink;
+  MID = theme.mid;
+  SOFT = theme.soft;
+  LCD = theme.lcd;
+  storage?.setItem(THEME_KEY, theme.id);
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = theme.id;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.lcd);
+  }
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeTheme(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function DMG() {
+  return [INK, MID, SOFT, LCD] as const;
+}
+
 function lcdUnit(ctx: CanvasRenderingContext2D) {
   const transform = ctx.getTransform();
   const mag = Math.hypot(transform.a, transform.b);
@@ -38,7 +97,7 @@ export function blit(
   for (let row = 0; row < rows.length; row += 1) {
     const line = rows[row];
     for (let col = 0; col < line.length; col += 1) {
-      const color = SHADE[line[col]];
+      const color = shadeColor(line[col]);
       if (!color) continue;
       ctx.fillStyle = color;
       ctx.fillRect(x + col * size, y + row * size, size, size);
@@ -60,7 +119,6 @@ export function blitFit(
   blit(ctx, rows, cx - (width * cell) / 2, cy - (height * cell) / 2, cell);
 }
 
-/** Chunk of the LCD. Particles and balls use this instead of arcs. */
 export function pixelSquare(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -68,12 +126,11 @@ export function pixelSquare(
   size: number,
   color: string,
 ) {
-  const s = snap(ctx, Math.max(2, size));
+  const side = snap(ctx, Math.max(2, size));
   ctx.fillStyle = color;
-  ctx.fillRect(x - s / 2, y - s / 2, s, s);
+  ctx.fillRect(x - side / 2, y - side / 2, side, side);
 }
 
-/** Disc made of aligned squares, so it stays a sprite even before the LCD scale. */
 export function pixelDisc(
   ctx: CanvasRenderingContext2D,
   cx: number,
