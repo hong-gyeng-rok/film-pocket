@@ -2,6 +2,7 @@
 
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { GAME_COMPONENTS } from "@/components/game-registry";
+import { MinesSetup, minesHaveBoard } from "@/games/mines";
 import { PixelIcon } from "@/components/pixel-icon";
 import { UI } from "@/lib/glyphs";
 import { SoundToggle } from "@/components/toggles";
@@ -118,20 +119,29 @@ export function GameClient({ slug }: { slug: string }) {
           />
         </GameBoundary>
         {!begun ? (
-          <div className="result-scrim">
-            <div className="result-card">
+          <div className="result-scrim" data-testid="start-card">
+            <div className={slug === "mines" && !minesHaveBoard(save.blobs.mines) ? "result-card setup" : "result-card"}>
               <h2 className="text-2xl font-black">{meta.name}</h2>
               <p className="mt-2 text-sm">{meta.hint}</p>
-              <button
-                type="button"
-                className="film-btn mt-5 w-full"
-                onClick={() => {
-                  unlockAudio();
-                  setBegun(true);
-                }}
-              >
-                시작
-              </button>
+              {slug === "mines" && !minesHaveBoard(save.blobs.mines) ? (
+                <MinesSetup
+                  onBegin={() => {
+                    unlockAudio();
+                    setBegun(true);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="film-btn mt-5 w-full"
+                  onClick={() => {
+                    unlockAudio();
+                    setBegun(true);
+                  }}
+                >
+                  시작
+                </button>
+              )}
             </div>
           </div>
         ) : null}

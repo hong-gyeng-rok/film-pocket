@@ -43,6 +43,44 @@ function fresh(spec: MineSpec, flagMode = false): MinesBlob {
   return { v: 1, ...spec, board: null, dead: false, won: false, startedAt: null, flagMode, zoom: 28, panX: 0, panY: 0 };
 }
 
+export function minesHaveBoard(value: unknown) {
+  return isBlob(value);
+}
+
+export function MinesSetup({ onBegin }: { onBegin: () => void }) {
+  const [custom, setCustom] = useState({ cols: 20, rows: 20, mines: 60 });
+  const pick = (spec: MineSpec) => {
+    writeBlob("mines", fresh(spec));
+    onBegin();
+  };
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        {(Object.keys(MINE_PRESETS) as MinePreset[]).map((id) => {
+          const preset = MINE_PRESETS[id];
+          return (
+            <button key={id} type="button" className="choice" onClick={() => pick(preset)}>
+              <span>{preset.name}</span>
+              <span className="text-xs text-dim">{preset.cols}×{preset.rows} · {preset.mines}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {(["cols", "rows", "mines"] as const).map((key) => (
+          <label key={key} className="text-xs font-bold">
+            {key === "cols" ? "가로" : key === "rows" ? "세로" : "지뢰"}
+            <input className="mt-1 w-full border-4 border-accent bg-film p-2" inputMode="numeric" value={custom[key]} onChange={(event) => setCustom((current) => ({ ...current, [key]: Number(event.target.value) }))} />
+          </label>
+        ))}
+      </div>
+      <button type="button" className="film-btn w-full" onClick={() => pick(clampMineSpec(custom.cols, custom.rows, custom.mines))}>
+        이 크기로
+      </button>
+    </div>
+  );
+}
+
 export function MinesGame({ paused, onScore, onRestart }: GameProps) {
   const save = useSave();
   const game = isBlob(save.blobs.mines) ? save.blobs.mines : null;
@@ -54,7 +92,6 @@ export function MinesGame({ paused, onScore, onRestart }: GameProps) {
   const hold = useRef<number | null>(null);
   const [tick, setTick] = useState(0);
   const [now, setNow] = useState(0);
-  const [custom, setCustom] = useState({ cols: 20, rows: 20, mines: 60 });
 
   useEffect(() => {
     if (!game?.startedAt || game.dead || game.won || paused) return;
@@ -111,34 +148,7 @@ export function MinesGame({ paused, onScore, onRestart }: GameProps) {
   }, [game, tick, paused]);
 
   if (!game) {
-    return (
-      <div className="scroll-pad">
-        <h2 className="text-xl font-black">판 크기</h2>
-        <p className="text-sm">첫 칸과 그 주변에는 지뢰가 없어요. 깃발 모드나 길게 누르기로 표시하고, 두 손가락이나 버튼으로 확대하세요.</p>
-        <div className="grid grid-cols-2 gap-2">
-          {(Object.keys(MINE_PRESETS) as MinePreset[]).map((id) => {
-            const preset = MINE_PRESETS[id];
-            return (
-              <button key={id} type="button" className="choice" onClick={() => writeBlob("mines", fresh(preset))}>
-                <span>{preset.name}</span>
-                <span className="text-xs text-dim">{preset.cols}×{preset.rows} · {preset.mines}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {(["cols", "rows", "mines"] as const).map((key) => (
-            <label key={key} className="text-xs font-bold">
-              {key === "cols" ? "가로" : key === "rows" ? "세로" : "지뢰"}
-              <input className="mt-1 w-full border-4 border-accent bg-film p-2" inputMode="numeric" value={custom[key]} onChange={(event) => setCustom((current) => ({ ...current, [key]: Number(event.target.value) }))} />
-            </label>
-          ))}
-        </div>
-        <button type="button" className="film-btn" onClick={() => writeBlob("mines", fresh(clampMineSpec(custom.cols, custom.rows, custom.mines)))}>
-          이 크기로
-        </button>
-      </div>
-    );
+    return <p className="grid h-full place-items-center px-6 text-center text-sm">시작 카드에서 판 크기를 고르세요</p>;
   }
 
   const seconds = game.startedAt ? Math.max(0, ((now || game.startedAt) - game.startedAt) / 1000) : 0;
