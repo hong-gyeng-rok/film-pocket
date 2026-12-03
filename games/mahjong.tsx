@@ -105,9 +105,9 @@ export function MahjongGame({ paused, onScore, onProgress }: GameProps) {
   return (
     <div className="scroll-pad">
       <style>{`
-        .mj-tile { display:inline-flex; min-width:0; flex:1 1 0; max-width:46px; height:52px; flex-direction:column; align-items:center; justify-content:center; border:3px solid #0f380f; background:#9bbc0f; font-size:12px; line-height:1.05; }
-        .mj-tile.back { background:#306230; color:#9bbc0f; }
-        .mj-tile.rec { box-shadow: inset 0 0 0 2px #306230; }
+        .mj-tile { display:inline-flex; min-width:0; flex:1 1 0; max-width:46px; height:52px; flex-direction:column; align-items:center; justify-content:center; border:3px solid var(--dmg-ink); background:var(--dmg-lcd); color:var(--dmg-ink); font-size:12px; line-height:1.05; }
+        .mj-tile.back { background:var(--dmg-mid); color:var(--dmg-lcd); }
+        .mj-tile.rec { box-shadow: inset 0 0 0 2px var(--dmg-mid); }
         .mj-tile:active { transform: translateY(1px); }
       `}</style>
       <div className="flex items-center justify-between gap-2">

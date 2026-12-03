@@ -1,167 +1,276 @@
 "use client";
 
-import { useRef, useEffect, useState } from "react";
-import { useLatest } from "@/lib/use-latest";
-import { Hint, ResultCard } from "@/components/result-card";
-import { PixelIcon } from "@/components/pixel-icon";
-import { fx } from "@/lib/feedback";
+import { useEffect, useRef, useState } from "react";
+import { ResultCard } from "@/components/result-card";
 import { INK, LCD, MID, SOFT } from "@/lib/dmg";
-import { UI } from "@/lib/glyphs";
+import { fx } from "@/lib/feedback";
+import {
+  MINE_PRESETS,
+  clampMineSpec,
+  flood,
+  makeBoard,
+  type MineCell,
+  type MinePreset,
+  type MineSpec,
+} from "@/lib/mines";
+import { useLatest } from "@/lib/use-latest";
+import { writeBlob } from "@/lib/storage";
+import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
 
-type Cell = { mine: boolean; open: boolean; flag: boolean; n: number };
+type MinesBlob = {
+  v: 1;
+  cols: number;
+  rows: number;
+  mines: number;
+  board: MineCell[] | null;
+  dead: boolean;
+  won: boolean;
+  startedAt: number | null;
+  flagMode: boolean;
+  zoom: number;
+  panX: number;
+  panY: number;
+};
 
-const SIZE = 9;
-const MINES = 10;
+type View = { zoom: number; panX: number; panY: number };
 
-function neighbors(index: number) {
-  const r = Math.floor(index / SIZE);
-  const c = index % SIZE;
-  const cells: number[] = [];
-  for (let dr = -1; dr <= 1; dr += 1) {
-    for (let dc = -1; dc <= 1; dc += 1) {
-      if (!dr && !dc) continue;
-      const rr = r + dr;
-      const cc = c + dc;
-      if (rr >= 0 && cc >= 0 && rr < SIZE && cc < SIZE) cells.push(rr * SIZE + cc);
-    }
-  }
-  return cells;
+function isBlob(value: unknown): value is MinesBlob {
+  return Boolean(value && typeof value === "object" && (value as MinesBlob).v === 1);
 }
 
-function makeBoard(safe: number) {
-  const banned = new Set([safe, ...neighbors(safe)]);
-  const board: Cell[] = Array.from({ length: SIZE * SIZE }, () => ({ mine: false, open: false, flag: false, n: 0 }));
-  let placed = 0;
-  while (placed < MINES) {
-    const index = Math.floor(Math.random() * board.length);
-    if (board[index].mine || banned.has(index)) continue;
-    board[index].mine = true;
-    placed += 1;
-  }
-  board.forEach((cell, index) => {
-    if (cell.mine) return;
-    cell.n = neighbors(index).filter((near) => board[near].mine).length;
-  });
-  return board;
-}
-
-function flood(board: Cell[], index: number) {
-  const next = board.map((cell) => ({ ...cell }));
-  const stack = [index];
-  while (stack.length) {
-    const current = stack.pop() ?? 0;
-    const cell = next[current];
-    if (cell.open || cell.flag) continue;
-    cell.open = true;
-    if (cell.n === 0 && !cell.mine) {
-      for (const near of neighbors(current)) if (!next[near].open) stack.push(near);
-    }
-  }
-  return next;
+function fresh(spec: MineSpec, flagMode = false): MinesBlob {
+  return { v: 1, ...spec, board: null, dead: false, won: false, startedAt: null, flagMode, zoom: 28, panX: 0, panY: 0 };
 }
 
 export function MinesGame({ paused, onScore, onRestart }: GameProps) {
-  const [board, setBoard] = useState<Cell[] | null>(null);
-  const [dead, setDead] = useState(false);
-  const [won, setWon] = useState(false);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [now, setNow] = useState(0);
+  const save = useSave();
+  const game = isBlob(save.blobs.mines) ? save.blobs.mines : null;
   const scoreRef = useLatest(onScore);
-  const startedRef = useRef<number | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const view = useRef<View>({ zoom: game?.zoom ?? 28, panX: game?.panX ?? 0, panY: game?.panY ?? 0 });
+  const pointers = useRef(new Map<number, { x: number; y: number; sx: number; sy: number; moved: boolean }>());
+  const pinch = useRef<number | null>(null);
   const hold = useRef<number | null>(null);
+  const [tick, setTick] = useState(0);
+  const [now, setNow] = useState(0);
+  const [custom, setCustom] = useState({ cols: 20, rows: 20, mines: 60 });
 
   useEffect(() => {
-    if (!startedAt || dead || won || paused) return;
+    if (!game?.startedAt || game.dead || game.won || paused) return;
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
-  }, [startedAt, dead, won, paused]);
+  }, [game?.startedAt, game?.dead, game?.won, paused]);
 
-  const seconds = startedAt ? (now - startedAt) / 1000 : 0;
-  const flags = board?.filter((cell) => cell.flag).length ?? 0;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !game) return;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    const pw = Math.max(1, Math.round(rect.width * dpr));
+    const ph = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = LCD;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+    const cell = view.current.zoom;
+    const c0 = Math.max(0, Math.floor(view.current.panX / cell));
+    const r0 = Math.max(0, Math.floor(view.current.panY / cell));
+    const c1 = Math.min(game.cols, Math.ceil((view.current.panX + rect.width) / cell) + 1);
+    const r1 = Math.min(game.rows, Math.ceil((view.current.panY + rect.height) / cell) + 1);
+    for (let row = r0; row < r1; row += 1) {
+      for (let col = c0; col < c1; col += 1) {
+        const index = row * game.cols + col;
+        const item = game.board?.[index];
+        const x = Math.round(col * cell - view.current.panX);
+        const y = Math.round(row * cell - view.current.panY);
+        const open = Boolean(item?.open);
+        ctx.fillStyle = !item || !open ? MID : item.mine ? INK : SOFT;
+        ctx.fillRect(x, y, Math.ceil(cell) - 1, Math.ceil(cell) - 1);
+        if (item?.flag && !open) {
+          ctx.fillStyle = LCD;
+          ctx.fillRect(x + cell * 0.42, y + 3, Math.max(2, cell * 0.12), cell - 6);
+        } else if (open && item && !item.mine && item.n) {
+          ctx.fillStyle = INK;
+          ctx.font = `700 ${Math.max(11, Math.floor(cell * 0.46))}px Galmuri11, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(item.n), x + cell / 2, y + cell / 2);
+        } else if (open && item?.mine) {
+          ctx.fillStyle = LCD;
+          ctx.fillRect(x + cell * 0.28, y + cell * 0.28, cell * 0.44, cell * 0.44);
+        }
+      }
+    }
+  }, [game, tick, paused]);
 
-  const reveal = (index: number) => {
-    if (paused || dead || won) return;
-    setBoard((current) => {
-      const base = current ?? makeBoard(index);
-      if (base[index].open || base[index].flag) return base;
-      if (!current) {
-        const stamp = Date.now();
-        startedRef.current = stamp;
-        setStartedAt(stamp);
-        setNow(stamp);
-      }
-      if (base[index].mine) {
-        const blown = base.map((cell) => ({ ...cell, open: cell.open || cell.mine }));
-        setDead(true);
-        fx("fail");
-        return blown;
-      }
-      const opened = flood(base, index);
-      const safe = opened.filter((cell) => !cell.mine).length;
-      const shown = opened.filter((cell) => cell.open && !cell.mine).length;
-      if (shown === safe) {
-        setWon(true);
-        const time = (Date.now() - (startedRef.current ?? Date.now())) / 1000;
-        scoreRef.current(Math.max(0.1, time));
-        fx("win");
-      } else fx("tap");
-      return opened;
-    });
+  if (!game) {
+    return (
+      <div className="scroll-pad">
+        <h2 className="text-xl font-black">판 크기</h2>
+        <p className="text-sm">첫 칸과 그 주변에는 지뢰가 없어요. 깃발 모드나 길게 누르기로 표시하고, 두 손가락이나 버튼으로 확대하세요.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(Object.keys(MINE_PRESETS) as MinePreset[]).map((id) => {
+            const preset = MINE_PRESETS[id];
+            return (
+              <button key={id} type="button" className="choice" onClick={() => writeBlob("mines", fresh(preset))}>
+                <span>{preset.name}</span>
+                <span className="text-xs text-dim">{preset.cols}×{preset.rows} · {preset.mines}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {(["cols", "rows", "mines"] as const).map((key) => (
+            <label key={key} className="text-xs font-bold">
+              {key === "cols" ? "가로" : key === "rows" ? "세로" : "지뢰"}
+              <input className="mt-1 w-full border-4 border-accent bg-film p-2" inputMode="numeric" value={custom[key]} onChange={(event) => setCustom((current) => ({ ...current, [key]: Number(event.target.value) }))} />
+            </label>
+          ))}
+        </div>
+        <button type="button" className="film-btn" onClick={() => writeBlob("mines", fresh(clampMineSpec(custom.cols, custom.rows, custom.mines)))}>
+          이 크기로
+        </button>
+      </div>
+    );
+  }
+
+  const seconds = game.startedAt ? Math.max(0, ((now || game.startedAt) - game.startedAt) / 1000) : 0;
+  const flags = game.board?.filter((cell) => cell.flag).length ?? 0;
+
+  const cellAt = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    const x = clientX - rect.left + view.current.panX;
+    const y = clientY - rect.top + view.current.panY;
+    const col = Math.floor(x / view.current.zoom);
+    const row = Math.floor(y / view.current.zoom);
+    if (col < 0 || row < 0 || col >= game.cols || row >= game.rows) return null;
+    return row * game.cols + col;
   };
 
-  const flag = (index: number) => {
-    if (!board || paused || dead || won || board[index].open) return;
-    setBoard(board.map((cell, i) => (i === index ? { ...cell, flag: !cell.flag } : cell)));
+  const persistView = (next: Partial<MinesBlob> = {}) => {
+    writeBlob("mines", { ...game, ...next, zoom: view.current.zoom, panX: view.current.panX, panY: view.current.panY });
+  };
+
+  const reveal = (index: number) => {
+    if (paused || game.dead || game.won) return;
+    const base = game.board ?? makeBoard(game, index);
+    const cell = base[index];
+    if (!cell || cell.open || cell.flag) return;
+    const startedAt = game.startedAt ?? Date.now();
+    if (cell.mine) {
+      fx("fail");
+      persistView({ board: base.map((item) => ({ ...item, open: item.open || item.mine })), dead: true, startedAt });
+      return;
+    }
+    const opened = flood(base, index, game.cols, game.rows);
+    const safe = opened.filter((item) => !item.mine).length;
+    const shown = opened.filter((item) => item.open && !item.mine).length;
+    const won = shown === safe;
+    if (won) {
+      scoreRef.current(Math.max(0.1, (Date.now() - startedAt) / 1000));
+      fx("win");
+    } else fx("tap");
+    persistView({ board: opened, won, dead: false, startedAt });
+  };
+
+  const toggleFlag = (index: number) => {
+    if (!game.board || paused || game.dead || game.won || game.board[index].open) return;
+    const board = game.board.map((cell, i) => (i === index ? { ...cell, flag: !cell.flag } : cell));
     fx("hit");
+    persistView({ board });
   };
 
   return (
-    <div className="relative flex h-full flex-col px-3 pt-2">
-      <div className="mb-2 flex items-center justify-between text-sm font-bold">
-        <span className="text-ember">지뢰 {MINES - flags}</span>
-        <span>{startedAt ? `${seconds.toFixed(1)}초` : "0.0초"}</span>
+    <div className="relative flex h-full flex-col">
+      <div className="flex flex-none items-center justify-between gap-2 px-3 py-2 text-sm font-bold">
+        <span>지뢰 {game.mines - flags}</span>
+        <span>{seconds.toFixed(0)}초</span>
+        <button type="button" className={game.flagMode ? "film-btn" : "film-btn ghost"} onClick={() => persistView({ flagMode: !game.flagMode })}>
+          {game.flagMode ? "깃발" : "열기"}
+        </button>
+        <button type="button" className="film-btn ghost" onClick={() => { view.current.zoom = Math.min(64, view.current.zoom + 6); setTick((value) => value + 1); }}>＋</button>
+        <button type="button" className="film-btn ghost" onClick={() => { view.current.zoom = Math.max(16, view.current.zoom - 6); setTick((value) => value + 1); }}>－</button>
+        <button type="button" className="film-btn ghost" onClick={() => { writeBlob("mines", null); onRestart(); }}>크기</button>
       </div>
-      <div className="grid flex-1 grid-cols-9 gap-1" style={{ alignContent: "center" }}>
-        {(board ?? Array.from({ length: 81 }, () => ({ mine: false, open: false, flag: false, n: 0 }))).map((cell, index) => (
-          <button
-            key={index}
-            type="button"
-            className="cell-btn aspect-square text-sm"
-            style={{
-              background: cell.open ? (cell.mine ? INK : SOFT) : MID,
-              color: cell.open && !cell.mine ? INK : LCD,
-            }}
-            aria-label={cell.flag ? "깃발" : cell.open ? (cell.mine ? "지뢰" : `${cell.n || "빈"} 칸`) : "닫힌 칸"}
-            onPointerDown={() => {
-              if (hold.current) window.clearTimeout(hold.current);
-              hold.current = window.setTimeout(() => {
-                hold.current = null;
-                flag(index);
-              }, 420);
-            }}
-            onPointerUp={() => {
-              if (hold.current) {
-                window.clearTimeout(hold.current);
-                hold.current = null;
-                reveal(index);
-              }
-            }}
-            onPointerLeave={() => {
-              if (hold.current) {
-                window.clearTimeout(hold.current);
-                hold.current = null;
-              }
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            {cell.flag && !cell.open ? <PixelIcon rows={UI.flag} scale={2} /> : cell.open ? (cell.mine ? <PixelIcon rows={UI.mine} scale={2} /> : cell.n || "") : ""}
-          </button>
-        ))}
+      <div className="relative min-h-0 flex-1">
+      <canvas
+        ref={canvasRef}
+        className="game-canvas"
+        role="application"
+        aria-label="지뢰찾기. 탭하면 열고, 깃발 모드나 길게 누르기로 표시합니다"
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY, sx: event.clientX, sy: event.clientY, moved: false });
+          if (pointers.current.size === 1) {
+            const index = cellAt(event.clientX, event.clientY);
+            if (hold.current) window.clearTimeout(hold.current);
+            hold.current = window.setTimeout(() => {
+              hold.current = null;
+              if (index != null) toggleFlag(index);
+            }, 420);
+          }
+        }}
+        onPointerMove={(event) => {
+          const point = pointers.current.get(event.pointerId);
+          if (!point) return;
+          if (Math.hypot(event.clientX - point.sx, event.clientY - point.sy) > 12) {
+            point.moved = true;
+            if (hold.current) {
+              window.clearTimeout(hold.current);
+              hold.current = null;
+            }
+          }
+          if (pointers.current.size >= 2) {
+            const pts = [...pointers.current.values()];
+            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+            if (pinch.current) {
+              const next = Math.max(16, Math.min(72, view.current.zoom * (dist / pinch.current)));
+              view.current.zoom = next;
+            }
+            pinch.current = dist;
+          } else if (point.moved) {
+            view.current.panX = Math.max(0, view.current.panX - (event.clientX - point.x));
+            view.current.panY = Math.max(0, view.current.panY - (event.clientY - point.y));
+          }
+          point.x = event.clientX;
+          point.y = event.clientY;
+          setTick((value) => value + 1);
+        }}
+        onPointerUp={(event) => {
+          const point = pointers.current.get(event.pointerId);
+          pointers.current.delete(event.pointerId);
+          if (pointers.current.size < 2) pinch.current = null;
+          const tapped = point && !point.moved && hold.current;
+          if (hold.current) {
+            window.clearTimeout(hold.current);
+            hold.current = null;
+          }
+          if (tapped) {
+            const index = cellAt(event.clientX, event.clientY);
+            if (index != null) {
+              if (game.flagMode) toggleFlag(index);
+              else reveal(index);
+            }
+          }
+          persistView();
+        }}
+        onPointerCancel={() => {
+          pointers.current.clear();
+          pinch.current = null;
+          if (hold.current) window.clearTimeout(hold.current);
+        }}
+      />
       </div>
-      {!board && !dead ? <Hint>탭하면 열고, 길게 누르면 깃발</Hint> : null}
-      {dead ? <ResultCard title="지뢰예요" detail="첫 칸은 항상 안전해요" onRestart={onRestart} /> : null}
-      {won ? <ResultCard title="다 찾았어요" detail={`${seconds.toFixed(1)}초`} onRestart={onRestart} /> : null}
+      {game.dead ? <ResultCard title="지뢰예요" detail="첫 칸과 그 주변은 안전해요" onRestart={() => { writeBlob("mines", fresh(game)); onRestart(); }} /> : null}
+      {game.won ? <ResultCard title="다 찾았어요" detail={`${seconds.toFixed(1)}초`} onRestart={() => { writeBlob("mines", fresh(game)); onRestart(); }} /> : null}
     </div>
   );
 }

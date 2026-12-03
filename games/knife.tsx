@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useLatest } from "@/lib/use-latest";
 import { Hint, ResultCard } from "@/components/result-card";
 import { fx } from "@/lib/feedback";
-import { INK, LCD, MID, SOFT, pixelDisc } from "@/lib/dmg";
+import { INK, LCD, MID, SOFT } from "@/lib/dmg";
 import type { GameProps } from "@/lib/types";
 import { useGameCanvas } from "@/lib/use-game-canvas";
 
@@ -94,11 +94,15 @@ export function KnifeGame({ paused, onScore, onRestart }: GameProps) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(world.rot);
-    pixelDisc(ctx, 0, 0, radius, world.flash > 0 ? LCD : MID);
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = world.flash > 0 ? LCD : INK;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = MID;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(8, radius * 0.72), 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
