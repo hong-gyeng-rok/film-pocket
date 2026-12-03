@@ -4,22 +4,26 @@ import type { ComponentType } from "react";
 import { BallzGame } from "@/games/ballz";
 import { BattlerGame } from "@/games/battler";
 import { BingoGame } from "@/games/bingo";
+import { BlackjackGame } from "@/games/blackjack";
 import { BlocksGame } from "@/games/blocks";
 import { BreakoutGame } from "@/games/breakout";
 import { BreweryGame } from "@/games/brewery";
 import { CatchGame } from "@/games/catch";
 import { CollectGame } from "@/games/collect";
 import { FlappyGame } from "@/games/flappy";
+import { GoStopGame } from "@/games/gostop";
 import { HexGame } from "@/games/hex";
 import { KnifeGame } from "@/games/knife";
 import { MahjongGame } from "@/games/mahjong";
 import { MergeGame } from "@/games/merge";
 import { MinesGame } from "@/games/mines";
+import { OneCardGame } from "@/games/onecard";
 import { PokerGame } from "@/games/poker";
 import { PuzzlesGame } from "@/games/puzzles";
 import { ReactionGame } from "@/games/reaction";
 import { RopeGame } from "@/games/rope";
 import { RunnerGame } from "@/games/runner";
+import { SevenGame } from "@/games/seven";
 import { SnakeGame } from "@/games/snake";
 import { StackGame } from "@/games/stack";
 import { StoryGame } from "@/games/story";
@@ -44,6 +48,10 @@ export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
   knife: KnifeGame,
   reaction: ReactionGame,
   poker: PokerGame,
+  seven: SevenGame,
+  blackjack: BlackjackGame,
+  gostop: GoStopGame,
+  onecard: OneCardGame,
   puzzles: PuzzlesGame,
   story: StoryGame,
   battler: BattlerGame,
