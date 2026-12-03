@@ -1,0 +1,49 @@
+"use client";
+
+import type { ComponentType } from "react";
+import { BallzGame } from "@/games/ballz";
+import { BattlerGame } from "@/games/battler";
+import { BingoGame } from "@/games/bingo";
+import { BlocksGame } from "@/games/blocks";
+import { BreakoutGame } from "@/games/breakout";
+import { BreweryGame } from "@/games/brewery";
+import { CatchGame } from "@/games/catch";
+import { CollectGame } from "@/games/collect";
+import { FlappyGame } from "@/games/flappy";
+import { HexGame } from "@/games/hex";
+import { KnifeGame } from "@/games/knife";
+import { MergeGame } from "@/games/merge";
+import { MinesGame } from "@/games/mines";
+import { PuzzlesGame } from "@/games/puzzles";
+import { ReactionGame } from "@/games/reaction";
+import { RopeGame } from "@/games/rope";
+import { RunnerGame } from "@/games/runner";
+import { SnakeGame } from "@/games/snake";
+import { StackGame } from "@/games/stack";
+import { StoryGame } from "@/games/story";
+import { Twenty48Game } from "@/games/twenty48";
+import type { GameProps } from "@/lib/types";
+
+export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
+  flappy: FlappyGame,
+  stack: StackGame,
+  rope: RopeGame,
+  "2048": Twenty48Game,
+  runner: RunnerGame,
+  snake: SnakeGame,
+  breakout: BreakoutGame,
+  ballz: BallzGame,
+  catch: CatchGame,
+  merge: MergeGame,
+  blocks: BlocksGame,
+  mines: MinesGame,
+  hex: HexGame,
+  knife: KnifeGame,
+  reaction: ReactionGame,
+  puzzles: PuzzlesGame,
+  story: StoryGame,
+  battler: BattlerGame,
+  brewery: BreweryGame,
+  collect: CollectGame,
+  bingo: BingoGame,
+};
