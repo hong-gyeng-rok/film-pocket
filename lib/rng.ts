@@ -17,6 +17,28 @@ export function mulberry32(seed: number) {
   };
 }
 
+/** One mulberry step. The returned seed is what the next call expects. */
+export function stepSeed(seed: number) {
+  const state = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, seed: state >>> 0 };
+}
+
+export function shuffleWithSeed<T>(items: readonly T[], seed: number) {
+  const next = items.slice();
+  let cursor = seed >>> 0;
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const rolled = stepSeed(cursor);
+    cursor = rolled.seed;
+    const j = Math.floor(rolled.value * (i + 1));
+    const tmp = next[i];
+    next[i] = next[j];
+    next[j] = tmp;
+  }
+  return { items: next, seed: cursor };
+}
+
 export function localDateKey(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
