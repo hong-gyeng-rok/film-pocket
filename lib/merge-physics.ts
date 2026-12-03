@@ -263,7 +263,10 @@ export function findMergePair(bodies: CircleBody[], maxLevel: number) {
       if (a.level !== b.level || a.level >= maxLevel) continue;
       if (a.age < 0.18 || b.age < 0.18) continue;
       const overlap = overlapAmount(a, b);
-      if (overlap < 0.5) continue;
+      // stepPhysics separates circles before the merge check, so a real contact
+      // rests near zero overlap instead of staying 0.5px deep. A fraction of a
+      // pixel of daylight still counts as touching; a clear gap does not.
+      if (overlap < -1) continue;
       if (!best || overlap > best.overlap) {
         best = { i: bodies.indexOf(a), j: bodies.indexOf(b), overlap };
       }
