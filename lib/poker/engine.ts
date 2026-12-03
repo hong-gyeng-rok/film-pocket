@@ -59,6 +59,11 @@ export const SB = 10;
 export const BB = 20;
 export const START_STACK = 1000;
 
+/** Chips a seat still owns. Blinds stay in the peak until the hand pays out. */
+export function heldChips(phase: PokerState["phase"], stack: number, committed: number) {
+  return phase === "bet" ? stack + committed : stack;
+}
+
 export const SUIT_NAME = ["스페이드", "하트", "다이아", "클럽"] as const;
 const RANK_NAME = ["", "", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 

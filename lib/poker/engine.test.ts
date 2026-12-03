@@ -6,6 +6,7 @@ import {
   buildPots,
   compareRanks,
   createMatch,
+  heldChips,
   applyAction,
   type Card,
   type Suit,
@@ -69,6 +70,16 @@ test("tied hands split a pot and the odd chip moves left of the button", () => {
   const odd = awardPots([{ amount: 101, eligible: [0, 1] }], [same, same, null], 0);
   assert.equal(odd[1], 51);
   assert.equal(odd[0], 50);
+});
+
+test("a fresh 1000 stack keeps its peak through the blind", () => {
+  const table = createMatch(1, "normal", 1);
+  const hero = table.seats[0];
+  assert.equal(table.phase, "bet");
+  assert.ok(hero.stack < 1000);
+  assert.equal(heldChips(table.phase, hero.stack, hero.committed), 1000);
+  assert.equal(heldChips("showdown", 1140, 80), 1140);
+  assert.equal(heldChips("between", 990, 10), 990);
 });
 
 test("a dealt hand lets the first live player fold and continues", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { LCD } from "@/lib/dmg";
 import { useLatest } from "@/lib/use-latest";
 
@@ -109,28 +109,10 @@ function attachInput(el: HTMLElement) {
     state.keys.delete(event.key);
   };
 
-  const armAt = performance.now() + 280;
-  const armed = () => performance.now() >= armAt;
-  const onDownArmed = (event: PointerEvent) => {
-    if (!armed()) return;
-    onDown(event);
-  };
-  const onMoveArmed = (event: PointerEvent) => {
-    if (!armed()) return;
-    onMove(event);
-  };
-  const onUpArmed = (event: PointerEvent) => {
-    if (!state.down || !armed()) {
-      state.down = false;
-      return;
-    }
-    onUp(event);
-  };
-
-  el.addEventListener("pointerdown", onDownArmed);
-  el.addEventListener("pointermove", onMoveArmed);
-  el.addEventListener("pointerup", onUpArmed);
-  el.addEventListener("pointercancel", onUpArmed);
+  el.addEventListener("pointerdown", onDown);
+  el.addEventListener("pointermove", onMove);
+  el.addEventListener("pointerup", onUp);
+  el.addEventListener("pointercancel", onUp);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
 
@@ -155,10 +137,10 @@ function attachInput(el: HTMLElement) {
       return snap;
     },
     destroy() {
-      el.removeEventListener("pointerdown", onDownArmed);
-      el.removeEventListener("pointermove", onMoveArmed);
-      el.removeEventListener("pointerup", onUpArmed);
-      el.removeEventListener("pointercancel", onUpArmed);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     },
@@ -173,7 +155,7 @@ export function useGameCanvas(
   const pausedRef = useLatest(paused);
   const onFrameRef = useLatest(onFrame);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d", { alpha: false });
@@ -219,17 +201,21 @@ export function useGameCanvas(
       });
     }
 
-    const frame = (now: number) => {
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      canvas.style.position = "absolute";
+      canvas.style.inset = "0";
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
       const rect = canvas.getBoundingClientRect();
-      const parent = canvas.parentElement;
-      const capW = parent && parent.clientWidth > 2 ? parent.clientWidth : rect.width;
-      const capH = parent && parent.clientHeight > 2 ? parent.clientHeight : rect.height;
       const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
-      const w = Math.max(1, Math.min(rect.width || capW, capW || rect.width));
-      const h = Math.max(1, Math.min(rect.height || capH, capH || rect.height));
+      const w = Math.max(1, rect.width);
+      const h = Math.max(1, rect.height);
       pixel = Math.max(1, Math.floor(Math.min(w / 160, h / 144)));
       const bw = Math.max(1, Math.floor(w / pixel));
       const bh = Math.max(1, Math.floor(h / pixel));
+      const viewW = bw * pixel;
+      const viewH = bh * pixel;
       if (off.width !== bw || off.height !== bh) {
         off.width = bw;
         off.height = bh;
@@ -248,8 +234,8 @@ export function useGameCanvas(
       last = now;
       onFrameRef.current({
         ctx: octx,
-        w,
-        h,
+        w: viewW,
+        h: viewH,
         dt,
         running,
         pixel,
@@ -259,15 +245,9 @@ export function useGameCanvas(
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = LCD;
       ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(off, 0, 0, bw * pixel, bh * pixel);
+      ctx.drawImage(off, 0, 0, viewW, viewH);
     };
 
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
-      frame(now);
-    };
-
-    frame(performance.now());
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
