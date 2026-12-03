@@ -39,6 +39,8 @@ export function GameClient({ slug }: { slug: string }) {
   const Comp = GAME_COMPONENTS[slug];
   const save = useSave();
   const [paused, setPaused] = useState(false);
+  const [begun, setBegun] = useState(false);
+  const [help, setHelp] = useState(false);
   const [session, setSession] = useState(0);
   const best = meta ? formatRecord(slug, meta.track, save, true) : "";
 
@@ -64,6 +66,8 @@ export function GameClient({ slug }: { slug: string }) {
   const restart = () => {
     if (meta.reset === "story" || meta.reset === "run") resetStoredGame(slug);
     setPaused(false);
+    setHelp(false);
+    setBegun(false);
     setSession((value) => value + 1);
   };
 
@@ -79,6 +83,9 @@ export function GameClient({ slug }: { slug: string }) {
           <h1 className="truncate text-[15px] font-black">{meta.name}</h1>
           <p className="truncate text-[12px] font-bold text-ember">{best}</p>
         </div>
+        <button type="button" className="icon-btn" aria-label="설명" onClick={() => { setHelp(true); setPaused(true); }}>
+          ?
+        </button>
         <button
           type="button"
           className="icon-btn"
@@ -93,6 +100,7 @@ export function GameClient({ slug }: { slug: string }) {
         </button>
         <SoundToggle />
       </header>
+      <p className="play-hint">{meta.hint}</p>
       <div className={meta.scroll ? "stage stage-scroll" : "stage"} data-game={slug}>
         <div className="finder" aria-hidden>
           <i />
@@ -103,22 +111,41 @@ export function GameClient({ slug }: { slug: string }) {
         <GameBoundary key={session} onRestart={restart}>
           <Comp
             key={session}
-            paused={paused}
+            paused={paused || help || !begun}
             onScore={(score) => recordScore(slug, score, meta.track === "low" ? "low" : "high")}
             onProgress={(label) => recordLabel(slug, label)}
             onRestart={restart}
           />
         </GameBoundary>
-        {paused ? (
+        {!begun ? (
           <div className="result-scrim">
             <div className="result-card">
-              <h2 className="text-2xl font-black">일시정지</h2>
+              <h2 className="text-2xl font-black">{meta.name}</h2>
+              <p className="mt-2 text-sm">{meta.hint}</p>
+              <button
+                type="button"
+                className="film-btn mt-5 w-full"
+                onClick={() => {
+                  unlockAudio();
+                  setBegun(true);
+                }}
+              >
+                시작
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {begun && (paused || help) ? (
+          <div className="result-scrim">
+            <div className="result-card">
+              <h2 className="text-2xl font-black">{help ? "설명" : "일시정지"}</h2>
               <p className="mt-2 text-sm text-dim">{meta.hint}</p>
               <button
                 type="button"
                 className="film-btn mt-5 w-full"
                 onClick={() => {
                   unlockAudio();
+                  setHelp(false);
                   setPaused(false);
                 }}
               >

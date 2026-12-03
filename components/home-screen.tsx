@@ -1,7 +1,9 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { PixelIcon } from "@/components/pixel-icon";
 import { CATEGORIES, gamesIn } from "@/lib/catalog";
+import { applyTheme, getThemeId, subscribeTheme, THEMES, type ThemeId } from "@/lib/dmg";
 import { GAME_ICONS } from "@/lib/glyphs";
 import { formatRecord } from "@/lib/storage";
 import { HapticToggle, SoundToggle } from "@/components/toggles";
@@ -10,6 +12,7 @@ import { useSave } from "@/lib/use-save";
 
 export function HomeScreen() {
   const save = useSave();
+  const theme = useSyncExternalStore(subscribeTheme, getThemeId, getThemeId);
 
   return (
     <main className="home-scroll">
@@ -21,7 +24,7 @@ export function HomeScreen() {
           </p>
           <h1 className="mt-2 text-[40px] leading-none font-black tracking-tight">필름포켓</h1>
           <p className="mt-3 max-w-sm text-sm leading-6 text-dim">
-            세로 화면, 한 엄지. 스물한 컷을 받아 두면 비행기 모드에서도 그대로 열려요.
+            세로 화면, 한 엄지. 받아 두면 비행기 모드에서도 그대로 열려요.
           </p>
         </div>
         <div className="flex gap-2">
@@ -29,6 +32,19 @@ export function HomeScreen() {
           <HapticToggle />
         </div>
       </header>
+      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="화면 색">
+        {(Object.keys(THEMES) as ThemeId[]).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={theme === id ? "film-btn" : "film-btn ghost"}
+            aria-pressed={theme === id}
+            onClick={() => applyTheme(id, localStorage)}
+          >
+            {THEMES[id].name}
+          </button>
+        ))}
+      </div>
 
       <div className="flex flex-col gap-7">
         {CATEGORIES.map((category) => (

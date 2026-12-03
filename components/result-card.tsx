@@ -22,6 +22,8 @@ export function ResultCard({
   );
 }
 
+/** Instructions live in the header strip and the start card, never over the playfield. */
 export function Hint({ children }: { children: string }) {
-  return <p className="hint-banner">{children}</p>;
+  void children;
+  return null;
 }
