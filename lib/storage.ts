@@ -141,9 +141,9 @@ export function resetStoredGame(slug: string) {
     });
     return;
   }
-  if (slug === "battler") {
+  if (slug === "battler" || slug === "poker" || slug === "mahjong") {
     updateSave((data) => {
-      delete data.blobs.battler;
+      delete data.blobs[slug];
     });
   }
 }

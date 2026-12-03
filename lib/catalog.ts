@@ -29,6 +29,8 @@ export const GAMES: GameMeta[] = [
   { slug: "puzzles", name: "오늘의 퍼즐", emoji: "📅", category: "puzzle", track: "label", scroll: true, reset: "keep", hint: "단어, 스도쿠, 노노그램" },
   { slug: "story", name: "붉은 암실", emoji: "📸", category: "story", track: "label", scroll: true, reset: "story", hint: "골목 끝 사진관의 밤" },
   { slug: "battler", name: "카드원정", emoji: "🃏", category: "cards", track: "high", scroll: true, reset: "run", hint: "두 막을 넘는 카드 원정" },
+  { slug: "poker", name: "포커", emoji: "♠️", category: "cards", track: "high", scroll: true, reset: "run", hint: "노리밋 홀덤, 폰 안의 상대와" },
+  { slug: "mahjong", name: "마작", emoji: "🀄", category: "cards", track: "high", scroll: true, reset: "run", hint: "네 자리 리치, 빈자리는 AI" },
   { slug: "brewery", name: "양조장", emoji: "🍶", category: "tycoon", track: "label", scroll: true, reset: "keep", hint: "막걸리, 약주, 소주를 빚으세요" },
   { slug: "collect", name: "도감", emoji: "🎁", category: "collect", track: "label", scroll: true, reset: "keep", hint: "캡슐과 골목 고양이 셔터" },
   { slug: "bingo", name: "사진빙고", emoji: "🖼️", category: "mission", track: "label", scroll: true, reset: "keep", hint: "오늘의 장면을 카메라로 채우세요" },

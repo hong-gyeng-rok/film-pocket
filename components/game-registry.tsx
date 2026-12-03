@@ -12,8 +12,10 @@ import { CollectGame } from "@/games/collect";
 import { FlappyGame } from "@/games/flappy";
 import { HexGame } from "@/games/hex";
 import { KnifeGame } from "@/games/knife";
+import { MahjongGame } from "@/games/mahjong";
 import { MergeGame } from "@/games/merge";
 import { MinesGame } from "@/games/mines";
+import { PokerGame } from "@/games/poker";
 import { PuzzlesGame } from "@/games/puzzles";
 import { ReactionGame } from "@/games/reaction";
 import { RopeGame } from "@/games/rope";
@@ -35,11 +37,13 @@ export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
   ballz: BallzGame,
   catch: CatchGame,
   merge: MergeGame,
+  mahjong: MahjongGame,
   blocks: BlocksGame,
   mines: MinesGame,
   hex: HexGame,
   knife: KnifeGame,
   reaction: ReactionGame,
+  poker: PokerGame,
   puzzles: PuzzlesGame,
   story: StoryGame,
   battler: BattlerGame,
