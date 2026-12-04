@@ -20,13 +20,17 @@ import { MinesGame } from "@/games/mines";
 import { OneCardGame } from "@/games/onecard";
 import { PokerGame } from "@/games/poker";
 import { PuzzlesGame } from "@/games/puzzles";
+import { QuestGame } from "@/games/quest";
 import { ReactionGame } from "@/games/reaction";
 import { RopeGame } from "@/games/rope";
 import { RunnerGame } from "@/games/runner";
+import { ScoundrelGame } from "@/games/scoundrel";
 import { SevenGame } from "@/games/seven";
 import { SnakeGame } from "@/games/snake";
 import { StackGame } from "@/games/stack";
+import { SurvivorGame } from "@/games/survivor";
 import { StoryGame } from "@/games/story";
+import { TwinStickGame } from "@/games/twinstick";
 import { Twenty48Game } from "@/games/twenty48";
 import type { GameProps } from "@/lib/types";
 
@@ -47,11 +51,15 @@ export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
   hex: HexGame,
   knife: KnifeGame,
   reaction: ReactionGame,
+  survivor: SurvivorGame,
+  twinstick: TwinStickGame,
+  quest: QuestGame,
   poker: PokerGame,
   seven: SevenGame,
   blackjack: BlackjackGame,
   gostop: GoStopGame,
   onecard: OneCardGame,
+  scoundrel: ScoundrelGame,
   puzzles: PuzzlesGame,
   story: StoryGame,
   battler: BattlerGame,

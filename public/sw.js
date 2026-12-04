@@ -1,7 +1,9 @@
 /* Film Pocket service worker.
    Routes are discovered from the home document. Chunk URLs are parsed from
    each response so the cache never hardcodes a build-specific file list. */
-const VERSION = "film-pocket-v8";
+const VERSION = "film-pocket-v9";
+
+const ROUTES = ["/games/survivor", "/games/twinstick", "/games/quest", "/games/scoundrel"];
 
 const EXTRA = [
   "/favicon.ico",
@@ -56,7 +58,7 @@ self.addEventListener("fetch", (event) => {
 
 async function precache() {
   const cache = await caches.open(VERSION);
-  const routes = new Set(["/"]);
+  const routes = new Set(["/", ...ROUTES]);
   const assets = new Set(EXTRA);
 
   const home = await putUrl(cache, "/");

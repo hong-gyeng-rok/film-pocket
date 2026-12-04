@@ -1,0 +1,252 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useLatest } from "@/lib/use-latest";
+
+export type TwinButton = { id: string; nx: number; ny: number; label: string };
+
+export type TwinFrame = {
+  moveX: number;
+  moveY: number;
+  aimX: number;
+  aimY: number;
+  aiming: boolean;
+  held: Record<string, boolean>;
+  pressed: Record<string, boolean>;
+  stick: { x: number; y: number; dx: number; dy: number; active: boolean } | null;
+  aimStick: { x: number; y: number; dx: number; dy: number } | null;
+};
+
+type PointerRec = {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  side: "L" | "R";
+  button: string | null;
+};
+
+const RADIUS = 42;
+
+export function attachTwin(
+  el: HTMLElement,
+  options: { aim: boolean; buttons: TwinButton[]; keys?: Record<string, string> },
+) {
+  const pointers = new Map<number, PointerRec>();
+  const keys = new Set<string>();
+  let moveId: number | null = null;
+  let aimId: number | null = null;
+  const buttonPointer = new Map<string, number>();
+  let prev: Record<string, boolean> = {};
+
+  const hitButton = (x: number, y: number, w: number, h: number) => {
+    for (const button of options.buttons) {
+      const bx = button.nx * w;
+      const by = button.ny * h;
+      if (Math.hypot(x - bx, y - by) <= 36) return button.id;
+    }
+    return null;
+  };
+
+  const onDown = (event: PointerEvent) => {
+    const rect = el.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const side = x < rect.width / 2 ? "L" : "R";
+    const button = side === "R" ? hitButton(x, y, rect.width, rect.height) : null;
+    pointers.set(event.pointerId, { x, y, sx: x, sy: y, side, button });
+    if (side === "L" && moveId == null) moveId = event.pointerId;
+    if (button) buttonPointer.set(button, event.pointerId);
+    else if (side === "R" && options.aim && aimId == null) aimId = event.pointerId;
+    try {
+      el.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* synthetic pointer events have nothing to capture */
+    }
+  };
+  const onMove = (event: PointerEvent) => {
+    const point = pointers.get(event.pointerId);
+    if (!point) return;
+    const rect = el.getBoundingClientRect();
+    point.x = event.clientX - rect.left;
+    point.y = event.clientY - rect.top;
+  };
+  const onUp = (event: PointerEvent) => {
+    const point = pointers.get(event.pointerId);
+    pointers.delete(event.pointerId);
+    if (moveId === event.pointerId) moveId = null;
+    if (aimId === event.pointerId) aimId = null;
+    if (point?.button && buttonPointer.get(point.button) === event.pointerId) buttonPointer.delete(point.button);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "BUTTON")) return;
+    keys.add(event.key.toLowerCase());
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(event.key.toLowerCase())) event.preventDefault();
+  };
+  const onKeyUp = (event: KeyboardEvent) => {
+    keys.delete(event.key.toLowerCase());
+  };
+
+  el.addEventListener("pointerdown", onDown);
+  el.addEventListener("pointermove", onMove);
+  el.addEventListener("pointerup", onUp);
+  el.addEventListener("pointercancel", onUp);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+
+  return {
+    read(): TwinFrame {
+      const held: Record<string, boolean> = {};
+      for (const button of options.buttons) held[button.id] = buttonPointer.has(button.id);
+      const keyMap = options.keys ?? {};
+      for (const [key, id] of Object.entries(keyMap)) {
+        if (keys.has(key)) held[id] = true;
+      }
+      let moveX = 0;
+      let moveY = 0;
+      let stick: TwinFrame["stick"] = null;
+      const move = moveId == null ? null : pointers.get(moveId);
+      if (move) {
+        const dx = move.x - move.sx;
+        const dy = move.y - move.sy;
+        const mag = Math.hypot(dx, dy);
+        const scale = mag > RADIUS ? RADIUS / mag : 1;
+        moveX = (dx * scale) / RADIUS;
+        moveY = (dy * scale) / RADIUS;
+        stick = { x: move.sx, y: move.sy, dx: dx * scale, dy: dy * scale, active: true };
+      } else {
+        if (keys.has("a") || keys.has("arrowleft")) moveX -= 1;
+        if (keys.has("d") || keys.has("arrowright")) moveX += 1;
+        if (keys.has("w") || keys.has("arrowup")) moveY -= 1;
+        if (keys.has("s") || keys.has("arrowdown")) moveY += 1;
+        const mag = Math.hypot(moveX, moveY);
+        if (mag > 1) {
+          moveX /= mag;
+          moveY /= mag;
+        }
+      }
+      let aimX = 0;
+      let aimY = 0;
+      let aimStick: TwinFrame["aimStick"] = null;
+      const aim = aimId == null ? null : pointers.get(aimId);
+      if (aim) {
+        const dx = aim.x - aim.sx;
+        const dy = aim.y - aim.sy;
+        const mag = Math.hypot(dx, dy);
+        const scale = mag > RADIUS ? RADIUS / mag : 1;
+        aimX = (dx * scale) / RADIUS;
+        aimY = (dy * scale) / RADIUS;
+        aimStick = { x: aim.sx, y: aim.sy, dx: dx * scale, dy: dy * scale };
+      }
+      const aiming = Math.hypot(aimX, aimY) > 0.2;
+      const pressed: Record<string, boolean> = {};
+      for (const id of Object.keys(held)) pressed[id] = Boolean(held[id] && !prev[id]);
+      prev = { ...held };
+      return { moveX, moveY, aimX, aimY, aiming, held, pressed, stick, aimStick };
+    },
+    destroy() {
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    },
+  };
+}
+
+export function useTwinStage(
+  paused: boolean,
+  options: { aim: boolean; buttons: TwinButton[]; keys?: Record<string, string> },
+  onFrame: (frame: { ctx: CanvasRenderingContext2D; canvas: HTMLCanvasElement; w: number; h: number; dt: number; input: TwinFrame }) => void,
+) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const pausedRef = useLatest(paused);
+  const frameRef = useLatest(onFrame);
+  const optionsRef = useLatest(options);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const input = attachTwin(canvas, optionsRef.current);
+    let raf = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(1, rect.width);
+      const h = Math.max(1, rect.height);
+      const dpr = Math.max(1, Math.min(2, Math.round(window.devicePixelRatio || 1)));
+      const pw = Math.round(w * dpr);
+      const ph = Math.round(h * dpr);
+      if (canvas.width !== pw || canvas.height !== ph) {
+        canvas.width = pw;
+        canvas.height = ph;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      const dt = !pausedRef.current && !document.hidden ? Math.min(0.033, (now - last) / 1000) : 0;
+      last = now;
+      frameRef.current({ ctx, canvas, w, h, dt, input: input.read() });
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      input.destroy();
+    };
+  }, [frameRef, optionsRef, pausedRef]);
+
+  return ref;
+}
+
+export function drawStick(
+  ctx: CanvasRenderingContext2D,
+  stick: { x: number; y: number; dx: number; dy: number } | null,
+  fallbackX: number,
+  fallbackY: number,
+  ink: string,
+  soft: string,
+) {
+  const x = stick?.x ?? fallbackX;
+  const y = stick?.y ?? fallbackY;
+  ctx.strokeStyle = soft;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, RADIUS, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.arc(x + (stick?.dx ?? 0), y + (stick?.dy ?? 0), 14, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawButtons(
+  ctx: CanvasRenderingContext2D,
+  buttons: TwinButton[],
+  held: Record<string, boolean>,
+  w: number,
+  h: number,
+  ink: string,
+  lcd: string,
+  soft: string,
+) {
+  ctx.font = "700 12px Galmuri11, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const button of buttons) {
+    const x = button.nx * w;
+    const y = button.ny * h;
+    ctx.fillStyle = held[button.id] ? ink : soft;
+    ctx.beginPath();
+    ctx.arc(x, y, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+    ctx.fillStyle = held[button.id] ? lcd : ink;
+    ctx.fillText(button.label, x, y);
+  }
+}

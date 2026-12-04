@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     default: "필름포켓",
     template: "%s · 필름포켓",
   },
-  description: "주머니에 넣는 스물다섯 개의 작은 게임. 설치하면 오프라인에서도 열려요.",
+  description: "주머니에 넣는 스물아홉 개의 작은 게임. 설치하면 오프라인에서도 열려요.",
   applicationName: "필름포켓",
   appleWebApp: {
     capable: true,

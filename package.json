@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test lib/seven/engine.test.ts lib/blackjack/engine.test.ts lib/gostop/score.test.ts lib/onecard/engine.test.ts lib/poker/engine.test.ts lib/mines.test.ts lib/theme.test.ts lib/mahjong/rules.test.ts lib/merge-contact.test.ts lib/sudoku-grid.test.ts lib/runner-layout.test.ts"
+    "test": "node --import tsx --test lib/seven/engine.test.ts lib/blackjack/engine.test.ts lib/gostop/score.test.ts lib/onecard/engine.test.ts lib/poker/engine.test.ts lib/mines.test.ts lib/theme.test.ts lib/mahjong/rules.test.ts lib/merge-contact.test.ts lib/sudoku-grid.test.ts lib/runner-layout.test.ts lib/scoundrel/engine.test.ts"
   },
   "dependencies": {
     "next": "16.5.0",
