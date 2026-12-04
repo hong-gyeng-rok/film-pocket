@@ -18,6 +18,7 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { clamp } from "@/lib/rng";
 import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
+import { PlayControlSlot } from "@/components/play-controls";
 import { useGameCanvas } from "@/lib/use-game-canvas";
 
 const TIERS = [
@@ -291,25 +292,12 @@ export function MergeGame({ paused, onScore, onRestart }: GameProps) {
   });
 
   return (
-    <div className="relative h-full">
-      <canvas ref={canvasRef} className="game-canvas" role="application" aria-label="과일합체. 끌어 조준하고 손을 떼면 떨어집니다" />
-      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-[4] flex items-end justify-between gap-2">
-        <button
-          type="button"
-          className="film-btn ghost pointer-events-auto"
-          onClick={() => setUi((current) => ({ ...current, chart: !current.chart }))}
-        >
-          도감
-        </button>
-        <button type="button" className="film-btn pointer-events-auto" disabled={ui.shakes <= 0 || ui.dead} onClick={() => { command.current = "shake"; }}>
-          흔들기 {ui.shakes}
-        </button>
-        <button type="button" className="film-btn pointer-events-auto" disabled={ui.removes <= 0 || ui.dead} onClick={() => { command.current = "remove"; }}>
-          작은 것 {ui.removes}
-        </button>
+    <div className="play-frame">
+      <div className="play-board" data-play>
+        <canvas ref={canvasRef} className="game-canvas" role="application" aria-label="과일합체. 끌어 조준하고 손을 떼면 떨어집니다" />
       </div>
       {ui.chart ? (
-        <div className="gb-sheet absolute inset-0 z-[4] overflow-auto p-4">
+        <div className="play-chart">
           <div className="panel p-4">
             <h2 className="text-xl font-black">재료 진화</h2>
             <p className="mt-1 text-sm text-dim">같은 재료가 만나면 다음 단계가 됩니다. 마지막은 술독.</p>
@@ -329,6 +317,19 @@ export function MergeGame({ paused, onScore, onRestart }: GameProps) {
           </div>
         </div>
       ) : null}
+      <PlayControlSlot>
+        <div className="grid grid-cols-3 gap-2">
+          <button type="button" className="film-btn ghost" onClick={() => setUi((current) => ({ ...current, chart: !current.chart }))}>
+            {ui.chart ? "닫기" : "도감"}
+          </button>
+          <button type="button" className="film-btn" disabled={ui.shakes <= 0 || ui.dead} onClick={() => { command.current = "shake"; }}>
+            흔들기 {ui.shakes}
+          </button>
+          <button type="button" className="film-btn" disabled={ui.removes <= 0 || ui.dead} onClick={() => { command.current = "remove"; }}>
+            작은 것 {ui.removes}
+          </button>
+        </div>
+      </PlayControlSlot>
       {ui.dead ? (
         <div className="result-scrim">
           <div className="result-card">

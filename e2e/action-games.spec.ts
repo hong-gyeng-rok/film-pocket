@@ -23,18 +23,26 @@ async function boot(page: import("@playwright/test").Page, slug: string) {
   return errors;
 }
 
-async function pointers(page: import("@playwright/test").Page, left: { x: number; y: number }, right: { x: number; y: number }) {
-  await page.evaluate(({ left, right }) => {
-    const canvas = document.querySelector("canvas");
-    if (!canvas) throw new Error("no canvas");
+async function pointers(page: import("@playwright/test").Page, button: string) {
+  await page.evaluate((button) => {
+    const stick = document.querySelector("[data-stick]");
+    const pad = document.querySelector(button);
+    if (!stick || !pad) throw new Error("missing controls");
+    const stickBox = stick.getBoundingClientRect();
+    const padBox = pad.getBoundingClientRect();
     const fire = (type: string, id: number, x: number, y: number) => {
-      canvas.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: "touch", isPrimary: id === 1 }));
+      const target = document.elementFromPoint(x, y) ?? stick;
+      target.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: "touch", isPrimary: id === 1 }));
     };
-    fire("pointerdown", 1, left.x, left.y);
-    fire("pointermove", 1, left.x + 50, left.y);
-    fire("pointerdown", 2, right.x, right.y);
-    fire("pointermove", 2, right.x + 36, right.y);
-  }, { left, right });
+    const sx = stickBox.left + stickBox.width / 2;
+    const sy = stickBox.top + stickBox.height / 2;
+    const bx = padBox.left + padBox.width / 2;
+    const by = padBox.top + padBox.height / 2;
+    fire("pointerdown", 1, sx, sy);
+    fire("pointermove", 1, sx + 36, sy);
+    fire("pointerdown", 2, bx, by);
+    if (pad.hasAttribute("data-aim")) fire("pointermove", 2, bx + 36, by);
+  }, button);
 }
 
 test("survivor accepts move and dash together", async ({ page }) => {
@@ -44,7 +52,7 @@ test("survivor accepts move and dash together", async ({ page }) => {
   const box = await canvas.boundingBox();
   if (!box) throw new Error("no box");
   const before = Number(await canvas.getAttribute("data-px"));
-  await pointers(page, { x: box.x + 70, y: box.y + box.height - 110 }, { x: box.x + box.width * 0.7, y: box.y + box.height * 0.78 });
+  await pointers(page, "[data-btn='dash']");
   await page.waitForTimeout(400);
   const after = Number(await canvas.getAttribute("data-px"));
   expect(after).toBeGreaterThan(before);
@@ -58,7 +66,7 @@ test("twinstick moves and fires together", async ({ page }) => {
   const box = await canvas.boundingBox();
   if (!box) throw new Error("no box");
   const before = Number(await canvas.getAttribute("data-px"));
-  await pointers(page, { x: box.x + 70, y: box.y + box.height * 0.62 }, { x: box.x + box.width * 0.62, y: box.y + box.height * 0.42 });
+  await pointers(page, "[data-aim]");
   await page.waitForTimeout(400);
   const after = Number(await canvas.getAttribute("data-px"));
   expect(after).toBeGreaterThan(before);
@@ -74,7 +82,7 @@ test("quest moves and attacks together", async ({ page }) => {
   if (!box) throw new Error("no box");
   await page.waitForTimeout(200);
   const before = Number(await canvas.getAttribute("data-px"));
-  await pointers(page, { x: box.x + 70, y: box.y + box.height - 120 }, { x: box.x + box.width * 0.84, y: box.y + box.height * 0.7 });
+  await pointers(page, "[data-btn='attack']");
   await page.waitForTimeout(400);
   const after = Number(await canvas.getAttribute("data-px"));
   expect(after).toBeGreaterThan(before);

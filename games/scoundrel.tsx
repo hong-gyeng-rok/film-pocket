@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { RulesSheet } from "@/components/rules-sheet";
 import {
   avoidRoom,
@@ -75,7 +76,7 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
       <div className="panel h-3 overflow-hidden"><span className="block h-full bg-accent" style={{ width: `${(run.hp / 20) * 100}%` }} /></div>
       <WeaponStrip weapon={run.weapon} lastKill={run.lastKill} color={color} />
       <p className="text-sm font-bold">{run.message}</p>
-      <div className="scoundrel-room">
+      <div className="scoundrel-room" data-play>
         {run.room.map((item, index) => (
           <RoleCard
             key={`${item.s}-${item.r}-${index}`}
@@ -87,33 +88,35 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
           />
         ))}
       </div>
-      {card && run.phase === "play" ? (
-        <ActionPanel
-          card={card}
-          run={run}
-          paused={paused}
-          onWeapon={() => act(picked as number, "weapon")}
-          onBare={() => act(picked as number, "bare")}
-          onAuto={() => act(picked as number, "auto")}
-          onCancel={() => setPicked(null)}
-        />
-      ) : null}
-      <button
-        type="button"
-        className="film-btn ghost scoundrel-avoid"
-        data-ready={avoid.ready ? "1" : "0"}
-        disabled={paused || !avoid.ready}
-        aria-label={avoid.label}
-        onClick={() => { setPicked(null); store.set(avoidRoom(run)); }}
-      >
-        <span>{avoid.title}</span>
-        <span className="text-xs">{avoid.detail}</span>
-      </button>
-      {run.phase !== "play" ? (
-        <button type="button" className="film-btn" onClick={() => { setPicked(null); store.set(createRun((Math.random() * 1e9) >>> 0)); }}>
-          새 던전 · 점수 {scoreRun(run)}
+      <PlayControlSlot>
+        {card && run.phase === "play" ? (
+          <ActionPanel
+            card={card}
+            run={run}
+            paused={paused}
+            onWeapon={() => act(picked as number, "weapon")}
+            onBare={() => act(picked as number, "bare")}
+            onAuto={() => act(picked as number, "auto")}
+            onCancel={() => setPicked(null)}
+          />
+        ) : null}
+        <button
+          type="button"
+          className="film-btn ghost scoundrel-avoid"
+          data-ready={avoid.ready ? "1" : "0"}
+          disabled={paused || !avoid.ready}
+          aria-label={avoid.label}
+          onClick={() => { setPicked(null); store.set(avoidRoom(run)); }}
+        >
+          <span>{avoid.title}</span>
+          <span className="text-xs">{avoid.detail}</span>
         </button>
-      ) : null}
+        {run.phase !== "play" ? (
+          <button type="button" className="film-btn" onClick={() => { setPicked(null); store.set(createRun((Math.random() * 1e9) >>> 0)); }}>
+            새 던전 · 점수 {scoreRun(run)}
+          </button>
+        ) : null}
+      </PlayControlSlot>
       <RulesSheet title="규칙" lines={RULES} />
     </div>
   );

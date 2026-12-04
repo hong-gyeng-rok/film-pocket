@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { useLatest } from "@/lib/use-latest";
 import { fx } from "@/lib/feedback";
 import { useSave } from "@/lib/use-save";
@@ -76,7 +77,8 @@ export function ReactionGame({ paused, onScore, onRestart }: GameProps) {
     "bg-film text-cream";
 
   return (
-    <div className="relative h-full p-3">
+    <div className="play-frame">
+      <div className="play-board p-3" data-play>
       <button
         type="button"
         className={`flex h-full w-full flex-col items-center justify-center border-4 border-accent ${tone}`}
@@ -90,9 +92,12 @@ export function ReactionGame({ paused, onScore, onRestart }: GameProps) {
           <span className="mt-6 text-xs opacity-70">{history.map((item) => `${item}ms`).join("  ")}</span>
         ) : null}
       </button>
-      <button type="button" className="film-btn ghost absolute top-5 right-5" onClick={onRestart}>
-        기록 유지
-      </button>
+      </div>
+      <PlayControlSlot>
+        <button type="button" className="film-btn ghost w-full" onClick={onRestart}>
+          기록 유지
+        </button>
+      </PlayControlSlot>
     </div>
   );
 }

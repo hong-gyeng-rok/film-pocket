@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { PlayingCard } from "@/components/playing-card";
 import { RulesSheet } from "@/components/rules-sheet";
 import {
@@ -62,7 +63,7 @@ export function BlackjackGame({ paused, onScore }: GameProps) {
   const dealerTotal = table.hideHole ? null : totals(table.dealer);
 
   return (
-    <div className="scroll-pad">
+    <div className="scroll-pad" data-play>
       <div className="flex items-center justify-between text-sm font-bold">
         <span>{human.chips}칩</span>
         <span>최고 {table.peak}</span>
@@ -96,6 +97,7 @@ export function BlackjackGame({ paused, onScore }: GameProps) {
           </div>
         ))}
       </div>
+      <PlayControlSlot>
       <div className="hand-actions">
         {table.phase === "bet" || table.phase === "done" ? (
           <div className="flex flex-col gap-2">
@@ -127,6 +129,7 @@ export function BlackjackGame({ paused, onScore }: GameProps) {
         ) : null}
         {table.phase === "over" ? <button type="button" className="film-btn" onClick={() => writeBlob("blackjack", createBlackjack(table.mates, nowMs() >>> 0))}>칩 다시</button> : null}
       </div>
+      </PlayControlSlot>
       <RulesSheet title="규칙" lines={RULES} />
     </div>
   );

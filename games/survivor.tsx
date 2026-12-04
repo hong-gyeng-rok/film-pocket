@@ -2,7 +2,9 @@
 
 import { useRef, useState } from "react";
 import { INK, LCD, MID, SOFT } from "@/lib/dmg";
-import { drawButtons, drawStick, useTwinStage, type TwinButton } from "@/lib/twin-controls";
+import { ControlDeck } from "@/components/control-deck";
+import { useTwinStage, type TwinButton } from "@/lib/twin-controls";
+import { PlayControlSlot } from "@/components/play-controls";
 import { useLatest } from "@/lib/use-latest";
 import type { GameProps } from "@/lib/types";
 
@@ -38,7 +40,7 @@ export function SurvivorGame({ paused, onScore }: GameProps) {
   const [won, setWon] = useState(false);
   const offersRef = useRef<Offer[] | null>(null);
 
-  const canvasRef = useTwinStage(paused || offers != null, { aim: false, buttons: BUTTONS, keys: KEYS }, ({ ctx, canvas, w, h, dt, input }) => {
+  const { canvasRef, bindDeck } = useTwinStage(paused || offers != null, { aim: false, buttons: BUTTONS, keys: KEYS }, ({ ctx, canvas, w, h, dt, input }) => {
     const run = world.current;
     if (!run.over && dt > 0 && !offersRef.current) step(run, dt, input, () => {
       const next = rollOffers(run);
@@ -52,7 +54,7 @@ export function SurvivorGame({ paused, onScore }: GameProps) {
     });
     canvas.dataset.px = String(Math.round(run.x));
     canvas.dataset.dash = input.held.dash ? "1" : "0";
-    draw(ctx, run, w, h, input);
+    draw(ctx, run, w, h);
   });
 
   const pick = (offer: Offer) => {
@@ -62,27 +64,30 @@ export function SurvivorGame({ paused, onScore }: GameProps) {
   };
 
   return (
-    <div className="relative h-full min-w-0">
-      <canvas ref={canvasRef} className="game-canvas" />
-      {offers ? (
-        <div className="absolute inset-0 z-[5] flex flex-col justify-end gap-2 bg-[color-mix(in_srgb,var(--dmg-ink)_35%,transparent)] p-3">
-          <p className="text-center text-sm font-black">레벨 {summary.level}</p>
-          {offers.map((offer) => (
-            <button key={offer.id} type="button" className="choice" onClick={() => pick(offer)}>
-              <span className="font-black">{offer.name}</span>
-              <span className="text-xs text-dim">{offer.text}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {dead || won ? (
-        <div className="absolute inset-0 z-[5] grid place-items-center p-4">
-          <div className="result-card">
-            <h2 className="text-2xl font-black">{won ? "10분을 버텼어요" : "쓰러졌어요"}</h2>
-            <p className="mt-2 text-sm">레벨 {summary.level} · {formatTime(summary.time)}</p>
+    <div className="play-frame">
+      <div className="play-board" data-play>
+        <canvas ref={canvasRef} className="game-canvas" />
+      </div>
+      <PlayControlSlot>
+        {offers ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-center text-sm font-black">레벨 {summary.level}</p>
+            {offers.map((offer) => (
+              <button key={offer.id} type="button" className="choice" onClick={() => pick(offer)}>
+                <span className="font-black">{offer.name}</span>
+                <span className="text-xs text-dim">{offer.text}</span>
+              </button>
+            ))}
           </div>
-        </div>
-      ) : null}
+        ) : dead || won ? (
+          <div>
+            <h2 className="text-xl font-black">{won ? "10분을 버텼어요" : "쓰러졌어요"}</h2>
+            <p className="text-sm">레벨 {summary.level} · {formatTime(summary.time)}</p>
+          </div>
+        ) : (
+          <ControlDeck buttons={BUTTONS} onDeck={bindDeck} />
+        )}
+      </PlayControlSlot>
     </div>
   );
 }
@@ -398,7 +403,7 @@ function applyOffer(world: World, id: string) {
   }
 }
 
-function draw(ctx: CanvasRenderingContext2D, world: World, w: number, h: number, input: { stick: { x: number; y: number; dx: number; dy: number; active: boolean } | null; held: Record<string, boolean> }) {
+function draw(ctx: CanvasRenderingContext2D, world: World, w: number, h: number) {
   const ink = INK;
   const mid = MID;
   const soft = SOFT;
@@ -475,8 +480,6 @@ function draw(ctx: CanvasRenderingContext2D, world: World, w: number, h: number,
   ctx.fillText(world.weapons.map((weapon) => `${WEAPON_NAME[weapon.id]}${weapon.evolved ? "*" : weapon.level}`).join(" "), 12, 44);
   const cool = [world.dashCd > 0 ? `대시 ${world.dashCd.toFixed(1)}` : "", world.skillCd > 0 ? `기술 ${world.skillCd.toFixed(1)}` : ""].filter(Boolean).join("  ");
   if (cool) ctx.fillText(cool, 12, 62);
-  drawStick(ctx, input.stick, 78, h - 96, ink, soft);
-  drawButtons(ctx, BUTTONS, input.held, w, h, ink, lcd, soft);
 }
 
 function diamond(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, stroke: string) {

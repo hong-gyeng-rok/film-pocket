@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
@@ -83,7 +84,7 @@ export function GoStopGame({ paused, onScore }: GameProps) {
   const bombs = !paused && table.phase === "play" && seat.human ? bombMonths(seat, table.field) : [];
 
   return (
-    <div className="scroll-pad">
+    <div className="scroll-pad" data-play>
       <div className="flex flex-wrap gap-2 text-sm font-bold">
         {table.seats.map((player) => {
           const score = scoreSeat(player);
@@ -122,6 +123,7 @@ export function GoStopGame({ paused, onScore }: GameProps) {
           />
         ))}
       </div>
+      <PlayControlSlot>
       <div className="hand-actions">
         {shakes.map((month) => (
           <button key={month} type="button" className="film-btn ghost" onClick={() => { writeBlob("gostop", shakeGo(table, month)); fx("tap"); }}>
@@ -145,6 +147,7 @@ export function GoStopGame({ paused, onScore }: GameProps) {
           </button>
         ) : null}
       </div>
+      </PlayControlSlot>
       <RulesSheet title="규칙" lines={RULES} />
     </div>
   );

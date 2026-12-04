@@ -3,7 +3,9 @@
 import { useRef, useState } from "react";
 import { INK, LCD, MID, SOFT } from "@/lib/dmg";
 import { mulberry32 } from "@/lib/rng";
-import { drawButtons, drawStick, useTwinStage, type TwinButton } from "@/lib/twin-controls";
+import { ControlDeck } from "@/components/control-deck";
+import { useTwinStage, type TwinButton } from "@/lib/twin-controls";
+import { PlayControlSlot } from "@/components/play-controls";
 import { useLatest } from "@/lib/use-latest";
 import type { GameProps } from "@/lib/types";
 
@@ -25,7 +27,7 @@ export function TwinStickGame({ paused, onScore }: GameProps) {
   const [note, setNote] = useState<string | null>(null);
   const shopRef = useRef<Relic[] | null>(null);
 
-  const canvasRef = useTwinStage(paused || shop != null, { aim: true, buttons: BUTTONS, keys: KEYS }, ({ ctx, canvas, w, h, dt, input }) => {
+  const { canvasRef, bindDeck } = useTwinStage(paused || shop != null, { aim: true, buttons: BUTTONS, keys: KEYS }, ({ ctx, canvas, w, h, dt, input }) => {
     const world = run.current;
     if (!world.over && dt > 0 && !shopRef.current) {
       step(world, dt, input, w, h, (relics) => {
@@ -40,7 +42,7 @@ export function TwinStickGame({ paused, onScore }: GameProps) {
     }
     canvas.dataset.px = String(Math.round(world.x));
     canvas.dataset.firing = input.aiming ? "1" : "0";
-    draw(ctx, world, w, h, input);
+    draw(ctx, world, w, h);
   });
 
   const buy = (relic: Relic | "heal") => {
@@ -58,22 +60,28 @@ export function TwinStickGame({ paused, onScore }: GameProps) {
   };
 
   return (
-    <div className="relative h-full min-w-0">
-      <canvas ref={canvasRef} className="game-canvas" />
-      {shop ? (
-        <div className="absolute inset-x-3 bottom-3 z-[5] flex flex-col gap-2">
-          <p className="text-center text-sm font-black">골드 {shop.gold}</p>
-          <button type="button" className="choice" onClick={() => buy("heal")}><span>회복 10골드</span><span>체력 +30</span></button>
-          {shop.relics.map((relic) => (
-            <button key={relic} type="button" className="choice" onClick={() => buy(relic)}>
-              <span>{RELIC_NAME[relic]} 15골드</span>
-              <span className="text-xs text-dim">보유 {shop.owned[relic]}</span>
-            </button>
-          ))}
-          <button type="button" className="film-btn ghost" onClick={() => { run.current.room.taken = true; shopRef.current = null; setShop(null); }}>나가기</button>
-        </div>
-      ) : null}
-      {note ? <p className="pointer-events-none absolute left-3 top-16 text-sm font-black">{note}</p> : null}
+    <div className="play-frame">
+      {note ? <p className="play-hud">{note}</p> : null}
+      <div className="play-board" data-play>
+        <canvas ref={canvasRef} className="game-canvas" />
+      </div>
+      <PlayControlSlot>
+        {shop ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-center text-sm font-black">골드 {shop.gold}</p>
+            <button type="button" className="choice" onClick={() => buy("heal")}><span>회복 10골드</span><span>체력 +30</span></button>
+            {shop.relics.map((relic) => (
+              <button key={relic} type="button" className="choice" onClick={() => buy(relic)}>
+                <span>{RELIC_NAME[relic]} 15골드</span>
+                <span className="text-xs text-dim">보유 {shop.owned[relic]}</span>
+              </button>
+            ))}
+            <button type="button" className="film-btn ghost" onClick={() => { run.current.room.taken = true; shopRef.current = null; setShop(null); }}>나가기</button>
+          </div>
+        ) : (
+          <ControlDeck buttons={BUTTONS} aim onDeck={bindDeck} />
+        )}
+      </PlayControlSlot>
     </div>
   );
 }
@@ -317,7 +325,7 @@ function pickRelics(): Relic[] {
   return all.sort(() => Math.random() - 0.5).slice(0, 2);
 }
 
-function draw(ctx: CanvasRenderingContext2D, world: Run, w: number, h: number, input: { stick: { x: number; y: number; dx: number; dy: number; active: boolean } | null; aimStick: { x: number; y: number; dx: number; dy: number } | null; held: Record<string, boolean>; aiming: boolean }) {
+function draw(ctx: CanvasRenderingContext2D, world: Run, w: number, h: number) {
   const ink = INK;
   const mid = MID;
   const soft = SOFT;
@@ -388,9 +396,6 @@ function draw(ctx: CanvasRenderingContext2D, world: Run, w: number, h: number, i
   }
   if (world.win) center(ctx, w, h, "탑을 비웠어요", ink);
   if (world.hp <= 0) center(ctx, w, h, "쓰러졌어요", ink);
-  drawStick(ctx, input.stick, 72, h - 120, ink, soft);
-  if (input.aimStick) drawStick(ctx, input.aimStick, input.aimStick.x, input.aimStick.y, ink, mid);
-  drawButtons(ctx, BUTTONS, input.held, w, h, ink, lcd, soft);
 }
 
 function drawDoor(ctx: CanvasRenderingContext2D, x: number, y: number, world: Run, dx: number, dy: number, ink: string, soft: string) {

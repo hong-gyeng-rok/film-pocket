@@ -2,7 +2,9 @@
 
 import { useRef } from "react";
 import { INK, LCD, MID, SOFT } from "@/lib/dmg";
-import { drawButtons, drawStick, useTwinStage, type TwinButton } from "@/lib/twin-controls";
+import { ControlDeck } from "@/components/control-deck";
+import { useTwinStage, type TwinButton } from "@/lib/twin-controls";
+import { PlayControlSlot } from "@/components/play-controls";
 import { readBlob, writeBlob } from "@/lib/storage";
 import { useLatest } from "@/lib/use-latest";
 import type { GameProps } from "@/lib/types";
@@ -90,23 +92,29 @@ export function QuestGame({ paused, onScore }: GameProps) {
   if (world.current == null) world.current = load();
   const note = useRef("");
 
-  const canvasRef = useTwinStage(paused, { aim: false, buttons: BUTTONS, keys: KEYS }, ({ ctx, canvas, w, h, dt, input }) => {
+  const { canvasRef, bindDeck } = useTwinStage(paused, { aim: false, buttons: BUTTONS, keys: KEYS }, ({ ctx, canvas, w, h, dt, input }) => {
     const run = world.current;
     if (!run) return;
     if (dt > 0 && !run.bossDead && run.hp > 0) step(run, dt, input, w, h, note);
     canvas.dataset.px = String(Math.round(run.x));
     canvas.dataset.attack = input.held.attack ? "1" : "0";
-    draw(ctx, run, w, h, input, note.current);
+    draw(ctx, run, w, h);
+    const hud = canvas.closest(".play-frame")?.querySelector("[data-hud]");
+    if (hud) hud.textContent = `${ROOMS[run.room].name}  하트 ${run.hp}/${run.maxHp}  열쇠 ${run.keys}  폭탄 ${run.bombs}${note.current ? `  ${note.current}` : ""}`;
     if (run.bossDead) scoreRef.current(100 + run.hp);
     else scoreRef.current(run.cleared.length);
   });
 
   return (
-    <div className="relative h-full min-w-0">
-      <canvas ref={canvasRef} className="game-canvas" />
-      <button type="button" className="film-btn ghost absolute right-2 top-2 z-[4]" onClick={() => { writeBlob("quest", null); world.current = fresh(); note.current = "새 던전"; }}>
-        새 던전
-      </button>
+    <div className="play-frame">
+      <div className="play-hud" data-hud>입구</div>
+      <div className="play-board" data-play>
+        <canvas ref={canvasRef} className="game-canvas" />
+      </div>
+      <PlayControlSlot>
+        <ControlDeck buttons={BUTTONS} onDeck={bindDeck} />
+        <button type="button" className="film-btn ghost" onClick={() => { writeBlob("quest", null); world.current = fresh(); note.current = "새 던전"; }}>새 던전</button>
+      </PlayControlSlot>
     </div>
   );
 }
@@ -295,7 +303,7 @@ function persist(run: Live) {
   writeBlob("quest", save);
 }
 
-function draw(ctx: CanvasRenderingContext2D, run: Live, w: number, h: number, input: { stick: { x: number; y: number; dx: number; dy: number; active: boolean } | null; held: Record<string, boolean> }, message: string) {
+function draw(ctx: CanvasRenderingContext2D, run: Live, w: number, h: number) {
   const ink = INK;
   const mid = MID;
   const soft = SOFT;
@@ -366,12 +374,6 @@ function draw(ctx: CanvasRenderingContext2D, run: Live, w: number, h: number, in
   ctx.textAlign = "center";
   for (const floater of run.floaters) ctx.fillText(floater.text, floater.x, floater.y);
   ctx.restore();
-  ctx.fillStyle = ink;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.font = "700 13px Galmuri11, sans-serif";
-  ctx.fillText(`${room.name}  하트 ${run.hp}/${run.maxHp}  열쇠 ${run.keys}  폭탄 ${run.bombs}`, 12, 28);
-  if (message) ctx.fillText(message, 12, 46);
   if (run.bossDead) {
     ctx.textAlign = "center";
     ctx.font = "700 28px Galmuri11, sans-serif";
@@ -382,6 +384,4 @@ function draw(ctx: CanvasRenderingContext2D, run: Live, w: number, h: number, in
     ctx.font = "700 28px Galmuri11, sans-serif";
     ctx.fillText("쓰러졌어요", w / 2, h / 2);
   }
-  drawStick(ctx, input.stick, 74, h - 110, ink, soft);
-  drawButtons(ctx, BUTTONS, input.held, w, h, ink, lcd, soft);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLatest } from "@/lib/use-latest";
 
 export type TwinButton = { id: string; nx: number; ny: number; label: string };
@@ -52,12 +52,17 @@ export function attachTwin(
     const rect = el.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
-    const side = x < rect.width / 2 ? "L" : "R";
-    const button = side === "R" ? hitButton(x, y, rect.width, rect.height) : null;
+    const target = event.target instanceof Element ? event.target : null;
+    const deckMode = Boolean(el.querySelector("[data-stick]"));
+    const named = target?.closest("[data-btn]")?.getAttribute("data-btn") ?? null;
+    const onMovePad = Boolean(target?.closest("[data-stick]"));
+    const onAimPad = Boolean(target?.closest("[data-aim]"));
+    const side = onMovePad || (!deckMode && x < rect.width / 2) ? "L" : "R";
+    const button = named ?? (deckMode || side === "L" ? null : hitButton(x, y, rect.width, rect.height));
     pointers.set(event.pointerId, { x, y, sx: x, sy: y, side, button });
-    if (side === "L" && moveId == null) moveId = event.pointerId;
+    if ((onMovePad || (!deckMode && side === "L")) && moveId == null) moveId = event.pointerId;
     if (button) buttonPointer.set(button, event.pointerId);
-    else if (side === "R" && options.aim && aimId == null) aimId = event.pointerId;
+    else if ((onAimPad || (!deckMode && side === "R" && options.aim)) && aimId == null) aimId = event.pointerId;
     try {
       el.setPointerCapture?.(event.pointerId);
     } catch {
@@ -161,27 +166,35 @@ export function useTwinStage(
   options: { aim: boolean; buttons: TwinButton[]; keys?: Record<string, string> },
   onFrame: (frame: { ctx: CanvasRenderingContext2D; canvas: HTMLCanvasElement; w: number; h: number; dt: number; input: TwinFrame }) => void,
 ) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const deckRef = useRef<HTMLDivElement | null>(null);
+  const [deckTick, setDeckTick] = useState(0);
   const pausedRef = useLatest(paused);
   const frameRef = useLatest(onFrame);
   const optionsRef = useLatest(options);
+  const bindDeck = useCallback((node: HTMLDivElement | null) => {
+    if (deckRef.current === node) return;
+    deckRef.current = node;
+    setDeckTick((value) => value + 1);
+  }, []);
 
   useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
+    const canvas = canvasRef.current;
+    const deck = deckRef.current;
+    if (!canvas || !deck) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const input = attachTwin(canvas, optionsRef.current);
+    const input = attachTwin(deck, optionsRef.current);
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(1, rect.width);
-      const h = Math.max(1, rect.height);
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
       const dpr = Math.max(1, Math.min(2, Math.round(window.devicePixelRatio || 1)));
-      const pw = Math.round(w * dpr);
-      const ph = Math.round(h * dpr);
+      const pw = w * dpr;
+      const ph = h * dpr;
       if (canvas.width !== pw || canvas.height !== ph) {
         canvas.width = pw;
         canvas.height = ph;
@@ -190,63 +203,30 @@ export function useTwinStage(
       ctx.imageSmoothingEnabled = false;
       const dt = !pausedRef.current && !document.hidden ? Math.min(0.033, (now - last) / 1000) : 0;
       last = now;
-      frameRef.current({ ctx, canvas, w, h, dt, input: input.read() });
+      const frame = input.read();
+      syncDeck(deck, frame);
+      frameRef.current({ ctx, canvas, w, h, dt, input: frame });
     };
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       input.destroy();
     };
-  }, [frameRef, optionsRef, pausedRef]);
+  }, [deckTick, frameRef, optionsRef, pausedRef]);
 
-  return ref;
+  return { canvasRef, bindDeck };
 }
 
-export function drawStick(
-  ctx: CanvasRenderingContext2D,
-  stick: { x: number; y: number; dx: number; dy: number } | null,
-  fallbackX: number,
-  fallbackY: number,
-  ink: string,
-  soft: string,
-) {
-  const x = stick?.x ?? fallbackX;
-  const y = stick?.y ?? fallbackY;
-  ctx.strokeStyle = soft;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x, y, RADIUS, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.arc(x + (stick?.dx ?? 0), y + (stick?.dy ?? 0), 14, 0, Math.PI * 2);
-  ctx.fill();
+function syncDeck(deck: HTMLElement, input: TwinFrame) {
+  const move = deck.querySelector<HTMLElement>("[data-knob='move']");
+  if (move) move.style.transform = `translate(${input.stick?.dx ?? 0}px, ${input.stick?.dy ?? 0}px)`;
+  deck.querySelector("[data-stick]")?.classList.toggle("held", Boolean(input.stick?.active));
+  const aim = deck.querySelector<HTMLElement>("[data-knob='aim']");
+  if (aim) aim.style.transform = `translate(${input.aimStick?.dx ?? 0}px, ${input.aimStick?.dy ?? 0}px)`;
+  deck.querySelector("[data-aim]")?.classList.toggle("held", input.aiming);
+  deck.querySelectorAll<HTMLElement>("[data-btn]").forEach((button) => {
+    const id = button.dataset.btn ?? "";
+    button.classList.toggle("held", Boolean(input.held[id]));
+  });
 }
 
-export function drawButtons(
-  ctx: CanvasRenderingContext2D,
-  buttons: TwinButton[],
-  held: Record<string, boolean>,
-  w: number,
-  h: number,
-  ink: string,
-  lcd: string,
-  soft: string,
-) {
-  ctx.font = "700 12px Galmuri11, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  for (const button of buttons) {
-    const x = button.nx * w;
-    const y = button.ny * h;
-    ctx.fillStyle = held[button.id] ? ink : soft;
-    ctx.beginPath();
-    ctx.arc(x, y, 32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = ink;
-    ctx.stroke();
-    ctx.fillStyle = held[button.id] ? lcd : ink;
-    ctx.fillText(button.label, x, y);
-  }
-}

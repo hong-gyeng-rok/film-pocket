@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, useEffect, useState, type ReactNode } from "react";
+import { PlayControlContext } from "@/components/play-controls";
 import { GAME_COMPONENTS } from "@/components/game-registry";
 import { MinesSetup, minesHaveBoard } from "@/games/mines";
 import { ScoundrelColorToggle } from "@/games/scoundrel";
@@ -44,6 +45,7 @@ export function GameClient({ slug }: { slug: string }) {
   const [begun, setBegun] = useState(false);
   const [help, setHelp] = useState(false);
   const [session, setSession] = useState(0);
+  const [controlsEl, setControlsEl] = useState<HTMLDivElement | null>(null);
   const best = meta ? formatRecord(slug, meta.track, save, true) : "";
 
   useEffect(() => {
@@ -76,40 +78,38 @@ export function GameClient({ slug }: { slug: string }) {
   return (
     <div className="play-root">
       <header className="play-bar">
-        {/* Document navigation lets the service worker serve a cached page offline. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="icon-btn" href="/" aria-label="홈으로">
-          <PixelIcon rows={UI.back} scale={2} />
-        </a>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] font-black">{meta.name}</h1>
-          <p className="truncate text-[12px] font-bold text-ember">{best}</p>
+        <div className="play-bar-row">
+          {/* Document navigation lets the service worker serve a cached page offline. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="icon-btn" href="/" aria-label="홈으로">
+            <PixelIcon rows={UI.back} scale={2} />
+          </a>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[15px] font-black">{meta.name}</h1>
+            <p className="truncate text-[12px] font-bold text-ember">{best}</p>
+          </div>
+          <button type="button" className="icon-btn" aria-label="설명" onClick={() => { setHelp(true); setPaused(true); }}>
+            ?
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={paused ? "계속" : "일시정지"}
+            aria-pressed={paused}
+            onClick={() => setPaused((value) => !value)}
+          >
+            <PixelIcon rows={paused ? UI.play : UI.pause} scale={2} />
+          </button>
+          <button type="button" className="icon-btn" aria-label="다시 시작" onClick={restart}>
+            <PixelIcon rows={UI.restart} scale={2} />
+          </button>
+          <SoundToggle />
         </div>
-        <button type="button" className="icon-btn" aria-label="설명" onClick={() => { setHelp(true); setPaused(true); }}>
-          ?
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={paused ? "계속" : "일시정지"}
-          aria-pressed={paused}
-          onClick={() => setPaused((value) => !value)}
-        >
-          <PixelIcon rows={paused ? UI.play : UI.pause} scale={2} />
-        </button>
-        <button type="button" className="icon-btn" aria-label="다시 시작" onClick={restart}>
-          <PixelIcon rows={UI.restart} scale={2} />
-        </button>
-        <SoundToggle />
+        <p className="play-hint">{meta.hint}</p>
       </header>
-      <p className="play-hint">{meta.hint}</p>
+      <PlayControlContext.Provider value={controlsEl}>
       <div className={meta.scroll ? "stage stage-scroll" : "stage"} data-game={slug}>
-        <div className="finder" aria-hidden>
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
+        <div className="play-slot">
         <GameBoundary key={session} onRestart={restart}>
           <Comp
             key={session}
@@ -169,7 +169,10 @@ export function GameClient({ slug }: { slug: string }) {
             </div>
           </div>
         ) : null}
+        </div>
+        <div ref={setControlsEl} className="play-controls" data-controls />
       </div>
+      </PlayControlContext.Provider>
     </div>
   );
 }

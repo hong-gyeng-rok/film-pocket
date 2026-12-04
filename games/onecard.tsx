@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { PlayingCard } from "@/components/playing-card";
 import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
@@ -82,7 +83,7 @@ export function OneCardGame({ paused, onScore }: GameProps) {
   const myTurn = table.turn === 0 && !paused && table.winner == null;
 
   return (
-    <div className="scroll-pad">
+    <div className="scroll-pad" data-play>
       <div className="flex flex-wrap gap-2 text-sm font-bold">
         {table.seats.map((seat) => (
           <span key={seat.id} className="panel px-2 py-1">
@@ -115,6 +116,7 @@ export function OneCardGame({ paused, onScore }: GameProps) {
           );
         })}
       </div>
+      <PlayControlSlot>
       <div className="hand-actions">
         {table.phase === "attack-choice" && myTurn ? (
           <div className="grid grid-cols-2 gap-2">
@@ -146,6 +148,7 @@ export function OneCardGame({ paused, onScore }: GameProps) {
           </button>
         ) : null}
       </div>
+      </PlayControlSlot>
       <RulesSheet title="규칙" lines={RULES} />
     </div>
   );

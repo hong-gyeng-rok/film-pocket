@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { PlayingCard } from "@/components/playing-card";
 import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
@@ -80,7 +81,7 @@ export function SevenGame({ paused, onScore }: GameProps) {
   const legal = mine ? legalStud(table, 0) : [];
 
   return (
-    <div className="scroll-pad">
+    <div className="scroll-pad" data-play>
       <div className="flex items-center justify-between text-sm font-bold">
         <span>핸드 {table.handNo}</span>
         <span>팟 {table.pot}</span>
@@ -129,6 +130,7 @@ export function SevenGame({ paused, onScore }: GameProps) {
           ))}
         </ul>
       ) : null}
+      <PlayControlSlot>
       <div className="hand-actions">
         {mine ? (
           <div className="grid grid-cols-2 gap-2">
@@ -142,6 +144,7 @@ export function SevenGame({ paused, onScore }: GameProps) {
         {table.phase === "between" ? <button type="button" className="film-btn" onClick={() => { writeBlob("seven", nextStud(table, nowMs() >>> 0)); fx("tap"); }}>다음 핸드</button> : null}
         {table.phase === "over" ? <button type="button" className="film-btn" onClick={() => { writeBlob("seven", rebuyStud(table, nowMs() >>> 0)); fx("tap"); }}>칩 다시</button> : null}
       </div>
+      </PlayControlSlot>
       <RulesSheet title="규칙" lines={RULES} />
     </div>
   );
