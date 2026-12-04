@@ -87,26 +87,27 @@ export function SevenGame({ paused, onScore }: GameProps) {
         <span>{human.stack}칩</span>
       </div>
       <p className="panel p-3 text-sm font-bold">{table.message}</p>
-      {table.seats.slice(1).map((seat) => (
-        <div key={seat.id} className="panel flex items-center justify-between gap-2 p-2">
-          <div>
+      <div className="grid gap-2">
+        {table.seats.slice(1).map((seat) => (
+          <div key={seat.id} className="panel min-w-0 p-2">
             <p className="text-sm font-black">{seat.name}{table.toAct === seat.id ? " · 차례" : ""}</p>
             <p className="text-xs text-dim">{seat.folded ? "다이" : `${seat.stack}칩`}</p>
+            <div className="card-row mt-1">
+              {seat.cards.map((card, index) => (
+                <PlayingCard key={`${card.r}-${card.s}-${index}`} card={card} hidden={!card.up && table.phase !== "between" && table.phase !== "over"} />
+              ))}
+            </div>
           </div>
-          <span className="flex gap-1">
-            {seat.cards.map((card, index) => (
-              <PlayingCard key={`${card.r}-${card.s}-${index}`} card={card} hidden={!card.up && table.phase !== "between" && table.phase !== "over"} />
-            ))}
-          </span>
-        </div>
-      ))}
-      <div className="panel p-3">
+        ))}
+      </div>
+      <div className="panel min-w-0 p-3">
         <p className="text-sm font-black">나 · {human.stack}칩{human.folded ? " · 다이" : ""}</p>
-        <div className="mt-2 flex flex-wrap justify-center gap-2">
+        <div className="card-row mt-2">
           {human.cards.map((card, index) => (
             <button
               key={`${card.r}-${card.s}-${index}`}
               type="button"
+              className="card-hit"
               data-testid={`stud-card-${index}`}
               disabled={paused || (table.phase !== "discard" && table.phase !== "open")}
               onClick={() => {

@@ -226,6 +226,7 @@ a {
 
 .stage {
   position: relative;
+  min-width: 0;
   min-height: 0;
   flex: 1;
   overflow: hidden;
@@ -255,7 +256,8 @@ a {
 .cell-btn.sudo-b { border-bottom: 4px solid var(--dmg-ink); }
 
 .stage-scroll {
-  overflow: auto;
+  overflow-x: clip;
+  overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
@@ -400,6 +402,32 @@ a {
   opacity: 0.45;
 }
 
+.card-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.card-hit {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.card-row .pk-card {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 5 / 7;
+}
+
 .hand-actions {
   position: sticky;
   bottom: 0;
@@ -411,22 +439,42 @@ a {
   background: var(--dmg-lcd);
 }
 
+.hwatu-hand {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hwatu-floor {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
 .hwatu {
-  display: inline-flex;
-  width: 58px;
-  min-height: 78px;
-  flex: none;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 72px;
+  box-sizing: border-box;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   gap: 2px;
+  overflow: hidden;
   border: 3px solid var(--dmg-ink);
   background: var(--dmg-lcd);
   padding: 3px 2px;
   color: var(--dmg-ink);
   font-size: 10px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .hwatu.field {
@@ -496,9 +544,14 @@ a {
 
 .scroll-pad {
   display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 100%;
+  box-sizing: border-box;
   flex-direction: column;
   gap: 12px;
+  overflow-x: clip;
   padding: 8px 14px 28px;
 }
 

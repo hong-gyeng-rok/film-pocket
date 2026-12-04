@@ -100,18 +100,18 @@ export function GoStopGame({ paused, onScore }: GameProps) {
         광 {myScore.brightCount} · 열끗 {myScore.animalCount} · 피 {myScore.piCount}
         {myScore.godori ? " · 고도리" : ""}{myScore.hong ? " · 홍단" : ""}{myScore.cheong ? " · 청단" : ""}{myScore.cho ? " · 초단" : ""}
       </p>
-      <div className="flex flex-wrap gap-1">
+      <div className="hwatu-floor">
         {table.field.map((id) => <HwatuButton key={id} id={id} />)}
         {table.field.length === 0 ? <span className="text-sm text-dim">바닥이 비었습니다</span> : null}
       </div>
       {table.phase === "choose" ? (
-        <div className="flex gap-2">
+        <div className="hwatu-floor">
           {table.choice.map((id) => (
             <HwatuButton key={id} id={id} testId="field-choice" onClick={() => commit(table.pendingHand ?? 0, id)} />
           ))}
         </div>
       ) : null}
-      <div className="flex gap-1 overflow-x-auto pb-1">
+      <div className="hwatu-hand">
         {mine.hand.map((id, index) => (
           <HwatuButton
             key={id}
