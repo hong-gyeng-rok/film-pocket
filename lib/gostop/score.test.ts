@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { HWATU } from "./cards";
 import { resolveCapture } from "./engine";
-import { payment, scoreCaptures } from "./score";
+import { captureFacts, payment, scoreCaptures, stopOutlook } from "./score";
 
 function ids(month: number) {
   return HWATU.filter((card) => card.month === month).map((card) => card.id);
@@ -48,6 +48,33 @@ test("brights, godori, ribbons, pi, and the rain bright", () => {
   const pi = scoreCaptures(HWATU.filter((card) => card.kind === "junk").slice(0, 8), 2);
   assert.equal(pi.piCount, 10);
   assert.equal(pi.pi, 1);
+});
+
+test("a stop outlook names the payout and a bak risk", () => {
+  const mine = {
+    name: "나",
+    cards: HWATU.filter((card) => card.kind === "junk").slice(0, 10),
+    bonusPi: 0,
+    bonusPoints: 0,
+    gos: 0,
+    shakes: 0,
+  };
+  const rival = {
+    name: "맞은편",
+    cards: [HWATU[byBright("crane")], HWATU[byBright("curtain")], HWATU[byBright("moon")]],
+    bonusPi: 0,
+    bonusPoints: 0,
+    gos: 0,
+    shakes: 0,
+  };
+  const facts = captureFacts(rival.cards);
+  assert.equal(facts.brightIds.length, 3);
+  assert.equal(facts.godoriHave, 0);
+  const outlook = stopOutlook(mine, [rival]);
+  assert.equal(outlook.myTotal, 1);
+  assert.equal(outlook.payout, 2);
+  assert.match(outlook.hint, /맞은편 3점/);
+  assert.match(outlook.hint, /광박/);
 });
 
 test("go multipliers and bak penalties stack", () => {
