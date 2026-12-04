@@ -14,7 +14,7 @@ import {
   type MineSpec,
 } from "@/lib/mines";
 import { useLatest } from "@/lib/use-latest";
-import { writeBlob } from "@/lib/storage";
+import { loadSave, writeBlob } from "@/lib/storage";
 import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
 
@@ -165,22 +165,36 @@ export function MinesGame({ paused, onScore, onRestart }: GameProps) {
     return row * game.cols + col;
   };
 
-  const persistView = (next: Partial<MinesBlob> = {}) => {
-    writeBlob("mines", { ...game, ...next, zoom: view.current.zoom, panX: view.current.panX, panY: view.current.panY });
+  const liveGame = () => {
+    const saved = loadSave().blobs.mines;
+    return isBlob(saved) ? saved : game;
+  };
+
+  const persistView = (patch: Partial<MinesBlob> = {}) => {
+    const base = liveGame();
+    if (!base) return;
+    writeBlob("mines", {
+      ...base,
+      ...patch,
+      zoom: view.current.zoom,
+      panX: view.current.panX,
+      panY: view.current.panY,
+    });
   };
 
   const reveal = (index: number) => {
-    if (paused || game.dead || game.won) return;
-    const base = game.board ?? makeBoard(game, index);
+    const current = liveGame();
+    if (!current || paused || current.dead || current.won) return;
+    const base = current.board ?? makeBoard(current, index);
     const cell = base[index];
     if (!cell || cell.open || cell.flag) return;
-    const startedAt = game.startedAt ?? Date.now();
+    const startedAt = current.startedAt ?? Date.now();
     if (cell.mine) {
       fx("fail");
       persistView({ board: base.map((item) => ({ ...item, open: item.open || item.mine })), dead: true, startedAt });
       return;
     }
-    const opened = flood(base, index, game.cols, game.rows);
+    const opened = flood(base, index, current.cols, current.rows);
     const safe = opened.filter((item) => !item.mine).length;
     const shown = opened.filter((item) => item.open && !item.mine).length;
     const won = shown === safe;
@@ -192,15 +206,16 @@ export function MinesGame({ paused, onScore, onRestart }: GameProps) {
   };
 
   const toggleFlag = (index: number) => {
-    if (!game.board || paused || game.dead || game.won || game.board[index].open) return;
-    const board = game.board.map((cell, i) => (i === index ? { ...cell, flag: !cell.flag } : cell));
+    const current = liveGame();
+    if (!current.board || paused || current.dead || current.won || current.board[index].open) return;
+    const board = current.board.map((cell, i) => (i === index ? { ...cell, flag: !cell.flag } : cell));
     fx("hit");
     persistView({ board });
   };
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className="flex flex-none items-center justify-between gap-2 px-3 py-2 text-sm font-bold">
+      <div className="flex flex-none flex-wrap items-center gap-2 px-3 py-2 text-sm font-bold">
         <span>지뢰 {game.mines - flags}</span>
         <span>{seconds.toFixed(0)}초</span>
         <button type="button" className={game.flagMode ? "film-btn" : "film-btn ghost"} onClick={() => persistView({ flagMode: !game.flagMode })}>
@@ -217,7 +232,6 @@ export function MinesGame({ paused, onScore, onRestart }: GameProps) {
         role="application"
         aria-label="지뢰찾기. 탭하면 열고, 깃발 모드나 길게 누르기로 표시합니다"
         onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
           pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY, sx: event.clientX, sy: event.clientY, moved: false });
           if (pointers.current.size === 1) {
             const index = cellAt(event.clientX, event.clientY);
@@ -231,51 +245,68 @@ export function MinesGame({ paused, onScore, onRestart }: GameProps) {
         onPointerMove={(event) => {
           const point = pointers.current.get(event.pointerId);
           if (!point) return;
-          if (Math.hypot(event.clientX - point.sx, event.clientY - point.sy) > 12) {
+          const travel = Math.hypot(event.clientX - point.sx, event.clientY - point.sy);
+          if (travel > 12) {
             point.moved = true;
             if (hold.current) {
               window.clearTimeout(hold.current);
               hold.current = null;
+            }
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.setPointerCapture(event.pointerId);
             }
           }
           if (pointers.current.size >= 2) {
             const pts = [...pointers.current.values()];
             const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
             if (pinch.current) {
-              const next = Math.max(16, Math.min(72, view.current.zoom * (dist / pinch.current)));
-              view.current.zoom = next;
+              view.current.zoom = Math.max(16, Math.min(72, view.current.zoom * (dist / pinch.current)));
             }
             pinch.current = dist;
+            setTick((value) => value + 1);
           } else if (point.moved) {
             view.current.panX = Math.max(0, view.current.panX - (event.clientX - point.x));
             view.current.panY = Math.max(0, view.current.panY - (event.clientY - point.y));
+            setTick((value) => value + 1);
           }
           point.x = event.clientX;
           point.y = event.clientY;
-          setTick((value) => value + 1);
         }}
         onPointerUp={(event) => {
           const point = pointers.current.get(event.pointerId);
           pointers.current.delete(event.pointerId);
           if (pointers.current.size < 2) pinch.current = null;
-          const tapped = point && !point.moved && hold.current;
+          const shortTap = Boolean(point && !point.moved && hold.current);
           if (hold.current) {
             window.clearTimeout(hold.current);
             hold.current = null;
           }
-          if (tapped) {
+          if (shortTap) {
             const index = cellAt(event.clientX, event.clientY);
             if (index != null) {
-              if (game.flagMode) toggleFlag(index);
+              if (liveGame().flagMode) toggleFlag(index);
+              else reveal(index);
+            }
+          } else if (point?.moved) {
+            persistView();
+          }
+        }}
+        onPointerCancel={(event) => {
+          const point = pointers.current.get(event.pointerId);
+          pointers.current.delete(event.pointerId);
+          pinch.current = null;
+          const shortTap = Boolean(point && !point.moved && hold.current);
+          if (hold.current) {
+            window.clearTimeout(hold.current);
+            hold.current = null;
+          }
+          if (shortTap) {
+            const index = cellAt(event.clientX, event.clientY);
+            if (index != null) {
+              if (liveGame().flagMode) toggleFlag(index);
               else reveal(index);
             }
           }
-          persistView();
-        }}
-        onPointerCancel={() => {
-          pointers.current.clear();
-          pinch.current = null;
-          if (hold.current) window.clearTimeout(hold.current);
         }}
       />
       </div>
