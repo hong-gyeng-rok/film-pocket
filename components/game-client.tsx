@@ -3,6 +3,7 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { GAME_COMPONENTS } from "@/components/game-registry";
 import { MinesSetup, minesHaveBoard } from "@/games/mines";
+import { ScoundrelColorToggle } from "@/games/scoundrel";
 import { PixelIcon } from "@/components/pixel-icon";
 import { UI } from "@/lib/glyphs";
 import { SoundToggle } from "@/components/toggles";
@@ -131,16 +132,19 @@ export function GameClient({ slug }: { slug: string }) {
                   }}
                 />
               ) : (
-                <button
-                  type="button"
-                  className="film-btn mt-5 w-full"
-                  onClick={() => {
-                    unlockAudio();
-                    setBegun(true);
-                  }}
-                >
-                  시작
-                </button>
+                <>
+                  {slug === "scoundrel" ? <ScoundrelColorToggle /> : null}
+                  <button
+                    type="button"
+                    className="film-btn mt-5 w-full"
+                    onClick={() => {
+                      unlockAudio();
+                      setBegun(true);
+                    }}
+                  >
+                    시작
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -150,6 +154,7 @@ export function GameClient({ slug }: { slug: string }) {
             <div className="result-card">
               <h2 className="text-2xl font-black">{help ? "설명" : "일시정지"}</h2>
               <p className="mt-2 text-sm text-dim">{meta.hint}</p>
+              {slug === "scoundrel" ? <ScoundrelColorToggle /> : null}
               <button
                 type="button"
                 className="film-btn mt-5 w-full"

@@ -82,17 +82,102 @@ test("quest moves and attacks together", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("scoundrel cards show a role before any color", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("favicon")) errors.push(message.text());
+  });
+  await page.goto("/games/scoundrel");
+  const toggle = page.getByTestId("start-card").getByRole("button", { name: "색 강조 켜짐" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("start-card").getByRole("button", { name: "시작" }).click();
+  await expect(page.locator(".scoundrel")).toHaveAttribute("data-color", "1");
+  const cards = page.getByRole("button", { name: /^(몬스터|무기|포션) / });
+  await expect(cards).toHaveCount(4);
+  const faces = await page.locator(".scoundrel-room .scoundrel-card").evaluateAll((nodes) => nodes.map((card) => ({
+    role: card.getAttribute("data-role"),
+    pattern: card.getAttribute("data-pattern"),
+    accent: card.getAttribute("data-accent"),
+  })));
+  expect(faces).toHaveLength(4);
+  for (const face of faces) {
+    expect(face.pattern).toBe(face.role === "monster" ? "dark" : face.role === "weapon" ? "double" : "dotted");
+    expect(face.accent).toBe(face.role === "monster" ? "red" : face.role === "weapon" ? "steel" : "green");
+  }
+  const fit = await page.evaluate(() => {
+    const room = [...document.querySelectorAll(".scoundrel-room .scoundrel-card")];
+    const stage = document.querySelector("[data-game]");
+    const root = document.scrollingElement;
+    return {
+      doc: !!root && root.scrollWidth <= window.innerWidth + 1,
+      wide: !!stage && stage.scrollWidth <= stage.clientWidth + 1,
+      inside: room.length === 4 && room.every((card) => card.getBoundingClientRect().bottom < window.innerHeight),
+    };
+  });
+  expect(fit.doc).toBe(true);
+  expect(fit.wide).toBe(true);
+  expect(fit.inside).toBe(true);
+  await expect(page.getByTestId("scoundrel-weapon")).toContainText(/무기 없음|사슬 없음|마지막 몬스터/);
+  await expect(page.getByRole("button", { name: "이 방 피하기. 4장을 덱 맨 아래로 보냅니다" })).toBeEnabled();
+  const monster = page.getByRole("button", { name: /^몬스터 / });
+  if (await monster.count()) {
+    const hp = await page.getByTestId("scoundrel-hp").textContent();
+    await monster.first().click();
+    const action = page.getByTestId("scoundrel-action");
+    await expect(action).toContainText("피해");
+    await expect(action).toContainText("고르기 전에는 체력이 안 줄어요");
+    expect(await page.getByTestId("scoundrel-hp").textContent()).toBe(hp);
+    await page.getByRole("button", { name: "돌아가기" }).click();
+  }
+  const themes = ["dmg", "pocket", "amber", "mist"];
+  for (const theme of themes) {
+    const ratios = await page.evaluate((id) => {
+      document.documentElement.dataset.theme = id;
+      const lum = (value: string) => {
+        const parts = value.match(/\d+(\.\d+)?/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+        const channel = (part: number) => {
+          const scaled = part / 255;
+          return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+        };
+        const [r, g, b] = parts.map(channel);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return [...document.querySelectorAll(".scoundrel-room .scoundrel-card")].map((card) => {
+        const style = getComputedStyle(card);
+        const hi = Math.max(lum(style.color), lum(style.backgroundColor));
+        const lo = Math.min(lum(style.color), lum(style.backgroundColor));
+        return (hi + 0.05) / (lo + 0.05);
+      });
+    }, theme);
+    expect(Math.min(...ratios)).toBeGreaterThan(4.5);
+  }
+  await page.getByRole("button", { name: "설명" }).click();
+  await page.getByRole("button", { name: "색 강조 켜짐" }).click();
+  await page.reload();
+  await expect(page.getByTestId("start-card").getByRole("button", { name: "색 강조 꺼짐" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByTestId("start-card").getByRole("button", { name: "시작" }).click();
+  await expect(page.locator(".scoundrel")).toHaveAttribute("data-color", "0");
+  await expect(page.locator(".scoundrel-room .scoundrel-card[data-accent=off]")).toHaveCount(4);
+  const mono = await page.locator(".scoundrel-room .scoundrel-card").evaluateAll((nodes) => nodes.map((card) => card.getAttribute("data-pattern")));
+  expect(mono.every((pattern) => pattern === "dark" || pattern === "double" || pattern === "dotted")).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("scoundrel can be played to the end", async ({ page }) => {
   const errors = await boot(page, "scoundrel");
-  await page.getByRole("button", { name: "입장" }).click();
-  for (let step = 0; step < 80 && await page.getByRole("button", { name: "새 던전" }).count() === 0; step += 1) {
-    const bare = page.getByRole("button", { name: /맨손/ }).first();
-    const drink = page.getByRole("button", { name: /마시기|장착|버리기/ }).first();
-    const avoid = page.getByRole("button", { name: "이 방 피하기" });
-    if (await bare.isVisible().catch(() => false) && await bare.isEnabled()) await bare.click();
-    else if (await drink.isVisible().catch(() => false) && await drink.isEnabled()) await drink.click();
-    else if (await avoid.isEnabled()) await avoid.click();
-    else break;
+  for (let step = 0; step < 120 && await page.getByRole("button", { name: /새 던전/ }).count() === 0; step += 1) {
+    const bare = page.getByRole("button", { name: /^맨손/ });
+    const other = page.getByRole("button", { name: /장착하기|마시기|버리기/ });
+    const card = page.getByRole("button", { name: /^(몬스터|무기|포션) / });
+    if (await bare.count() && await bare.first().isEnabled()) await bare.first().click();
+    else if (await other.count() && await other.first().isEnabled()) await other.first().click();
+    else if (await card.count()) await card.first().click();
+    else {
+      const avoid = page.getByRole("button", { name: /이 방 피하기/ });
+      if (await avoid.isEnabled()) await avoid.click();
+      else break;
+    }
   }
   await expect(page.getByRole("button", { name: /새 던전/ })).toBeVisible();
   expect(errors).toEqual([]);
