@@ -325,7 +325,7 @@ function hurtPlayer(run: RunState, amount: number) {
   }
   left -= combat.player.block;
   combat.player.block = 0;
-  combat.player.hp -= left;
+  combat.player.hp = Math.max(0, combat.player.hp - left);
   run.hp = combat.player.hp;
   if (run.hp <= 0 && combat.ghostReady) {
     run.hp = 1;

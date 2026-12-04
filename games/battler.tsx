@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { useLatest } from "@/lib/use-latest";
 import { ENEMY, INTENT, intentKind } from "@/lib/glyphs";
@@ -51,7 +52,7 @@ export function BattlerGame({ paused, onScore }: GameProps) {
   const [shake, setShake] = useState(false);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const floatId = useRef(0);
-  const drag = useRef<{ index: number; x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ index: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (run && run.floor > 0) scoreRef.current(run.floor);
@@ -273,7 +274,7 @@ function CombatView({
   run: RunState;
   paused: boolean;
   selected: number | null;
-  drag: MutableRefObject<{ index: number; x: number; y: number; moved: boolean } | null>;
+  drag: MutableRefObject<{ index: number; x: number; y: number } | null>;
   onSelect: (index: number | null) => void;
   onPlay: (index: number, enemyIndex: number) => void;
   onEnd: () => void;
@@ -318,36 +319,40 @@ function CombatView({
         {combat.player.weak ? ` · 약화 ${combat.player.weak}` : ""}
         {combat.player.vuln ? ` · 취약 ${combat.player.vuln}` : ""}
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      {selected != null && combat.enemies.filter((enemy) => enemy.hp > 0).length > 1 ? (
+        <p className="text-sm font-black">고른 카드를 쓸 적을 누르세요</p>
+      ) : null}
+      <div className="grid grid-cols-3 gap-2">
         {combat.hand.map((card, index) => {
           const def = cardById(card.id);
           const cost = card.up ? def.costUp : def.cost;
+          const alive = combat.enemies.filter((enemy) => enemy.hp > 0).length;
+          const release = (event: { clientX: number; clientY: number }) => {
+            const info = drag.current;
+            drag.current = null;
+            if (!info || info.index !== index) return;
+            const travel = Math.hypot(event.clientX - info.x, event.clientY - info.y);
+            const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-enemy]");
+            if (hit && travel > 24) {
+              tryPlay(index, Number(hit.getAttribute("data-enemy")));
+              return;
+            }
+            if (travel > 56) return;
+            if (def.target === "self" || alive <= 1) tryPlay(index, 0);
+            else onSelect(selected === index ? null : index);
+          };
           return (
             <button
               key={card.uid}
               type="button"
               disabled={paused || combat.energy < cost}
-              className={`gb-card w-28 shrink-0 p-3 text-left disabled:opacity-40 ${selected === index || card.up ? "on" : ""}`}
+              aria-pressed={selected === index}
+              className={`gb-card min-w-0 p-2 text-left disabled:opacity-40 ${card.up ? "on" : ""} ${selected === index ? "is-picked" : ""}`}
               onPointerDown={(event) => {
-                drag.current = { index, x: event.clientX, y: event.clientY, moved: false };
+                drag.current = { index, x: event.clientX, y: event.clientY };
               }}
-              onPointerMove={(event) => {
-                if (!drag.current || drag.current.index !== index) return;
-                if (Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y) > 12) drag.current.moved = true;
-              }}
-              onPointerUp={(event) => {
-                const info = drag.current;
-                drag.current = null;
-                const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-enemy]");
-                if (hit) {
-                  tryPlay(index, Number(hit.getAttribute("data-enemy")));
-                  return;
-                }
-                if (!info?.moved) {
-                  if (def.target === "self" || combat.enemies.filter((enemy) => enemy.hp > 0).length <= 1) tryPlay(index, 0);
-                  else onSelect(selected === index ? null : index);
-                }
-              }}
+              onPointerUp={(event) => release(event)}
+              onPointerCancel={(event) => release(event)}
             >
               <span className="flex items-center gap-1 text-xs font-bold text-ember">
                 <PixelIcon rows={def.type === "attack" ? INTENT.attack : def.type === "skill" ? INTENT.block : INTENT.buff} scale={2} />
@@ -360,7 +365,9 @@ function CombatView({
         })}
       </div>
       <p className="text-xs text-dim">{combat.log.slice(0, 3).join(" · ")}</p>
-      <button type="button" className="film-btn" disabled={paused} onClick={onEnd}>턴 종료</button>
+      <PlayControlSlot>
+        <button type="button" className="film-btn w-full" disabled={paused} onClick={onEnd}>턴 종료</button>
+      </PlayControlSlot>
     </section>
   );
 }
