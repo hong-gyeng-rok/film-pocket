@@ -5,7 +5,7 @@ import { PlayControlSlot } from "@/components/play-controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
-import { hwatu, hwatuLabel, hwatuRows } from "@/lib/gostop/cards";
+import { hwatu, hwatuLabel, hwatuRows, monthOf } from "@/lib/gostop/cards";
 import { captureFacts, stopOutlook, type StopSeat } from "@/lib/gostop/score";
 import {
   bombGo,
@@ -78,16 +78,44 @@ function CaptureStrip({ seat, active }: { seat: GsState["seats"][number]; active
   );
 }
 
-function HwatuButton({ id, onClick, disabled, testId }: { id: number; onClick?: () => void; disabled?: boolean; testId?: string }) {
+function HwatuButton({
+  id,
+  onClick,
+  disabled,
+  testId,
+  matchCount = 0,
+}: {
+  id: number;
+  onClick?: () => void;
+  disabled?: boolean;
+  testId?: string;
+  matchCount?: number;
+}) {
+  const tag = matchCount >= 3 ? "싹쓸" : matchCount === 2 ? "선택" : matchCount === 1 ? "짝" : "";
   const body = (
     <>
       <PixelIcon rows={hwatuRows(id)} scale={2} />
       <span>{hwatuLabel(id)}</span>
+      {tag ? (
+        <span
+          className="w-full px-0.5 text-[9px] font-black leading-tight"
+          style={{ background: "var(--dmg-ink)", color: "var(--dmg-lcd)" }}
+        >
+          {tag}
+        </span>
+      ) : null}
     </>
   );
   if (!onClick) return <span className="hwatu field">{body}</span>;
   return (
-    <button type="button" className="hwatu" data-testid={testId} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className="hwatu"
+      style={matchCount > 0 ? { boxShadow: "inset 0 0 0 2px var(--dmg-ink)" } : undefined}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {body}
     </button>
   );
@@ -121,6 +149,12 @@ export function GoStopGame({ paused, onScore }: GameProps) {
   const shakes = !paused && table.phase === "play" && seat.human ? shakeMonths(seat) : [];
   const bombs = !paused && table.phase === "play" && seat.human ? bombMonths(seat, table.field) : [];
 
+  const fieldMonths = new Map<number, number>();
+  for (const cardId of table.field) {
+    const m = monthOf(cardId);
+    fieldMonths.set(m, (fieldMonths.get(m) ?? 0) + 1);
+  }
+
   const ordered = [mine, ...table.seats.filter((player) => player.id !== 0)];
   const outlook = table.phase === "decide" && table.turn === 0 ? outlookFor(table) : null;
 
@@ -132,60 +166,71 @@ export function GoStopGame({ paused, onScore }: GameProps) {
         ))}
       </div>
       <div className="gostop-table" data-play>
-      <p className="panel p-2 text-sm font-bold">{table.message}</p>
-      <div className="hwatu-floor">
-        {table.field.map((id) => <HwatuButton key={id} id={id} />)}
-        {table.field.length === 0 ? <span className="text-sm text-dim">바닥이 비었습니다</span> : null}
-      </div>
-      {table.phase === "choose" ? (
-        <div className="hwatu-floor">
-          {table.choice.map((id) => (
-            <HwatuButton key={id} id={id} testId="field-choice" onClick={() => commit(table.pendingHand ?? 0, id)} />
-          ))}
+        <div className="flex items-center justify-between gap-2 text-xs font-bold text-dim">
+          <span>바닥 {table.field.length}장 · 덱 {table.deck.length}장</span>
+          <span>누적 {mine.won}점</span>
         </div>
-      ) : null}
-      <div className="hwatu-hand">
-        {mine.hand.map((id, index) => (
-          <HwatuButton
-            key={id}
-            id={id}
-            testId="hand-card"
-            disabled={paused || table.turn !== 0 || (table.phase !== "play" && table.phase !== "choose")}
-            onClick={() => commit(index, null)}
-          />
-        ))}
-      </div>
-      <PlayControlSlot>
-      <div className="hand-actions">
-        {shakes.map((month) => (
-          <button key={month} type="button" className="film-btn ghost" onClick={() => { writeBlob("gostop", shakeGo(table, month)); fx("tap"); }}>
-            {month}월 흔들기
-          </button>
-        ))}
-        {bombs.map((month) => (
-          <button key={month} type="button" className="film-btn" onClick={() => { writeBlob("gostop", bombGo(table, month)); fx("score"); }}>
-            {month}월 폭탄
-          </button>
-        ))}
-        {outlook && !paused ? (
-          <div className="decide-hint" data-testid="decide-hint">
-            <p>나 {outlook.myTotal}점 · {outlook.rows.map((row) => `${row.name} ${row.total}점${row.shakes ? ` ×${2 ** row.shakes}` : ""}`).join(" · ")}</p>
-            <p>지금 스톱 +{outlook.payout}</p>
-            <p>{outlook.hint}</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className="film-btn" onClick={() => { writeBlob("gostop", decideGo(table, true)); fx("tap"); }}>고</button>
-              <button type="button" className="film-btn ghost" onClick={() => { writeBlob("gostop", decideGo(table, false)); fx("win"); }}>스톱</button>
+        <p className="panel p-2 text-sm font-bold">{table.message}</p>
+        <div className="hwatu-floor">
+          {table.field.map((id) => <HwatuButton key={id} id={id} />)}
+          {table.field.length === 0 ? <span className="text-sm text-dim">바닥이 비었습니다</span> : null}
+        </div>
+        {table.phase === "choose" ? (
+          <div className="panel p-2">
+            <p className="mb-1.5 text-xs font-black">먹을 바닥 패를 고르세요</p>
+            <div className="hwatu-floor">
+              {table.choice.map((id) => (
+                <HwatuButton key={id} id={id} testId="field-choice" onClick={() => commit(table.pendingHand ?? 0, id)} />
+              ))}
             </div>
           </div>
         ) : null}
-        {table.phase === "over" ? (
-          <button type="button" className="film-btn" onClick={() => { writeBlob("gostop", continueGo(table, nowMs() >>> 0)); fx("tap"); }}>
-            다음 판
-          </button>
-        ) : null}
-      </div>
-      </PlayControlSlot>
-      <RulesSheet title="규칙" lines={RULES} />
+        <div className="hwatu-hand">
+          {mine.hand.map((id, index) => {
+            const matchCount = table.phase === "play" && table.turn === 0 ? fieldMonths.get(monthOf(id)) ?? 0 : 0;
+            return (
+              <HwatuButton
+                key={id}
+                id={id}
+                testId="hand-card"
+                matchCount={matchCount}
+                disabled={paused || table.turn !== 0 || (table.phase !== "play" && table.phase !== "choose")}
+                onClick={() => commit(index, null)}
+              />
+            );
+          })}
+        </div>
+        <PlayControlSlot>
+          <div className="hand-actions">
+            {shakes.map((month) => (
+              <button key={month} type="button" className="film-btn ghost" onClick={() => { writeBlob("gostop", shakeGo(table, month)); fx("score"); }}>
+                {month}월 흔들기
+              </button>
+            ))}
+            {bombs.map((month) => (
+              <button key={month} type="button" className="film-btn" onClick={() => { writeBlob("gostop", bombGo(table, month)); fx("win"); }}>
+                {month}월 폭탄
+              </button>
+            ))}
+            {outlook && !paused ? (
+              <div className="decide-hint" data-testid="decide-hint">
+                <p>나 {outlook.myTotal}점 · {outlook.rows.map((row) => `${row.name} ${row.total}점${row.shakes ? ` ×${2 ** row.shakes}` : ""}`).join(" · ")}</p>
+                <p>지금 스톱 +{outlook.payout}</p>
+                <p>{outlook.hint}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className="film-btn" onClick={() => { writeBlob("gostop", decideGo(table, true)); fx("score"); }}>고</button>
+                  <button type="button" className="film-btn ghost" onClick={() => { writeBlob("gostop", decideGo(table, false)); fx("win"); }}>스톱</button>
+                </div>
+              </div>
+            ) : null}
+            {table.phase === "over" ? (
+              <button type="button" className="film-btn" onClick={() => { writeBlob("gostop", continueGo(table, nowMs() >>> 0)); fx("tap"); }}>
+                다음 판
+              </button>
+            ) : null}
+          </div>
+        </PlayControlSlot>
+        <RulesSheet title="규칙" lines={RULES} />
       </div>
     </div>
   );
@@ -197,7 +242,11 @@ export function GoStopGame({ paused, onScore }: GameProps) {
 
   function commit(index: number, choice: number | null) {
     if (!table) return;
-    writeBlob("gostop", humanGo(table, index, choice));
-    fx("tap");
+    const prevWon = table.seats[0].won;
+    const next = humanGo(table, index, choice);
+    writeBlob("gostop", next);
+    if (next.phase === "over") fx(next.seats[0].won > prevWon ? "win" : "fail");
+    else if (next.phase === "decide") fx("score");
+    else fx("tap");
   }
 }

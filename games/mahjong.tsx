@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { PlayControlSlot } from "@/components/play-controls";
 import { fx } from "@/lib/feedback";
 import {
   ankanKinds,
@@ -20,6 +21,7 @@ import {
   nextHand,
   passCall,
   playerTiles,
+  riichiDiscards,
   roundLabel,
   stepAI,
   type Difficulty,
@@ -47,6 +49,8 @@ export function MahjongGame({ paused, onScore, onProgress }: GameProps) {
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [help, setHelp] = useState(false);
   const [riichi, setRiichi] = useState(false);
+  const [confirmMode, setConfirmMode] = useState(false);
+  const [armedTile, setArmedTile] = useState<number | null>(null);
 
   useEffect(() => {
     if (!match) return;
@@ -61,9 +65,15 @@ export function MahjongGame({ paused, onScore, onProgress }: GameProps) {
       if (next === match) return;
       writeBlob("mahjong", next);
       fx(next.phase === "win" ? "win" : "tap");
-    }, 560);
+    }, 520);
     return () => window.clearTimeout(timer);
   }, [match, paused]);
+
+  const doraSet = useMemo(() => new Set(match ? doraKinds(match) : []), [match]);
+  const riichiAllowed = useMemo(() => {
+    if (!match || !riichi || !canRiichi(match)) return null;
+    return new Set(riichiDiscards(match, 0));
+  }, [match, riichi]);
 
   if (!match) {
     return (
@@ -101,102 +111,213 @@ export function MahjongGame({ paused, onScore, onProgress }: GameProps) {
   const tiles = playerTiles(match, 0);
   const myTurn = match.phase === "discard" && match.turn === 0 && !paused;
   const guide = hint(match);
+  const pendingForMe = match.pending && match.pending.seat === 0 && !paused ? match.pending : null;
+  const ankans = myTurn ? ankanKinds(match) : [];
+  const tsumoReady = myTurn && canTsumo(match);
+  const riichiReady = myTurn && canRiichi(match);
+
+  const handleTileTap = (id: number) => {
+    if (!myTurn) return;
+    if (riichiAllowed && !riichiAllowed.has(id)) {
+      fx("hit");
+      return;
+    }
+    if (confirmMode && armedTile !== id) {
+      setArmedTile(id);
+      fx("tap");
+      return;
+    }
+    const next = discardTile(match, id, riichi && riichiReady);
+    if (next === match) return;
+    writeBlob("mahjong", next);
+    setRiichi(false);
+    setArmedTile(null);
+    fx(riichi && riichiReady ? "score" : "tap");
+  };
 
   return (
-    <div className="scroll-pad">
+    <div className="scroll-pad" data-play>
       <style>{`
-        .mj-tile { display:inline-flex; min-width:0; flex:1 1 0; max-width:46px; height:52px; flex-direction:column; align-items:center; justify-content:center; border:3px solid var(--dmg-ink); background:var(--dmg-lcd); color:var(--dmg-ink); font-size:12px; line-height:1.05; }
+        .mj-tile { display:inline-flex; min-width:0; flex:1 1 0; max-width:46px; height:56px; flex-direction:column; align-items:center; justify-content:center; border:3px solid var(--dmg-ink); background:var(--dmg-lcd); color:var(--dmg-ink); font-size:12px; line-height:1.05; position:relative; }
         .mj-tile.back { background:var(--dmg-mid); color:var(--dmg-lcd); }
         .mj-tile.rec { box-shadow: inset 0 0 0 2px var(--dmg-mid); }
+        .mj-tile.armed { background: var(--dmg-ink); color: var(--dmg-lcd); transform: translateY(-4px); }
+        .mj-tile.dimmed { opacity: 0.35; }
         .mj-tile:active { transform: translateY(1px); }
       `}</style>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-black">{roundLabel(match)}</p>
-        <button type="button" className="film-btn ghost" onClick={() => setHelp((value) => !value)}>{help ? "닫기" : "역 도움"}</button>
-      </div>
-      <p className="text-sm font-bold">{match.message}</p>
-      <div className="flex flex-wrap items-center gap-1 text-xs">
-        <span>도라</span>
-        {indicators(match).map((kind, index) => <b key={`${kind}-${index}`} className="mj-tile max-w-8">{tileName(kind)}</b>)}
-        <span className="text-dim">다음 {doraKinds(match).map(tileName).join(" ")}</span>
-        <span>남음 {Math.max(0, 122 - match.drawAt)}</span>
-      </div>
-      {match.seats.slice(1).map((seat, index) => (
-        <div key={seat.name} className="panel p-2">
-          <p className="text-xs font-black">{seat.name} · {seat.points.toLocaleString("ko-KR")}{seat.riichi ? " · 리치" : ""}{match.turn === index + 1 ? " · 차례" : ""}</p>
-          <p className="text-[11px] text-dim">버림 {seat.discards.slice(-8).map((discard) => tileName(kindOf(discard.id))).join(" ") || "없음"}</p>
-        </div>
-      ))}
-      {help ? (
-        <div className="panel flex flex-col gap-2 p-3">
-          {YAKU_HELP.map((item) => (
-            <p key={item.name} className="text-sm"><b>{item.name} {item.han}.</b> {item.text}</p>
-          ))}
-        </div>
-      ) : null}
-      {guide ? <p className="panel p-2 text-sm font-bold">{guide}</p> : null}
-      {match.pending && match.pending.seat === 0 ? (
-        <div className="grid grid-cols-2 gap-2">
-          {match.pending.ron ? <button type="button" className="film-btn" onClick={() => commit(callRon(match), "win")}>론</button> : null}
-          {match.pending.pon ? <button type="button" className="film-btn" onClick={() => commit(callPon(match), "score")}>퐁</button> : null}
-          {match.pending.kan ? <button type="button" className="film-btn" onClick={() => commit(callKan(match), "score")}>깡</button> : null}
-          {match.pending.chi.map((pattern) => (
-            <button key={pattern.join("-")} type="button" className="film-btn" onClick={() => commit(callChi(match, pattern), "score")}>
-              치 {pattern.map(tileName).join("")}
-            </button>
-          ))}
-          <button type="button" className="film-btn ghost" onClick={() => commit(passCall(match), "tap")}>패스</button>
-        </div>
-      ) : null}
-      {myTurn && canTsumo(match) ? <button type="button" className="film-btn" onClick={() => commit(callTsumo(match), "win")}>쯔모</button> : null}
-      {myTurn ? (
-        <div className="flex gap-2">
-          <button type="button" className={riichi ? "film-btn" : "film-btn ghost"} disabled={!canRiichi(match)} onClick={() => setRiichi((value) => !value)}>
-            {riichi ? "리치 선언 중" : "리치"}
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            className={confirmMode ? "film-btn min-h-[36px] px-2 text-xs" : "film-btn ghost min-h-[36px] px-2 text-xs"}
+            aria-pressed={confirmMode}
+            onClick={() => {
+              setConfirmMode((v) => !v);
+              setArmedTile(null);
+            }}
+          >
+            확인 버림
           </button>
-          {ankanKinds(match).map((kind) => (
-            <button key={kind} type="button" className="film-btn ghost" onClick={() => commit(callAnkan(match, kind), "score")}>{tileName(kind)} 깡</button>
+          <button type="button" className="film-btn ghost min-h-[36px] px-2 text-xs" onClick={() => setHelp((value) => !value)}>
+            {help ? "닫기" : "역 도움"}
+          </button>
+        </div>
+      </div>
+
+      <p className="panel p-2 text-sm font-bold">{match.message}</p>
+
+      <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+        <span>표시</span>
+        {indicators(match).map((kind, index) => (
+          <b key={`${kind}-${index}`} className="mj-tile h-8 max-w-8 text-[11px]">{tileName(kind)}</b>
+        ))}
+        <span className="text-dim">도라★ {doraKinds(match).map(tileName).join(" ")}</span>
+        <span className="ml-auto">남은 패 {Math.max(0, 122 - match.drawAt)}</span>
+      </div>
+
+      {help ? (
+        <div className="panel flex flex-col gap-1.5 p-3">
+          {YAKU_HELP.map((item) => (
+            <p key={item.name} className="text-xs"><b>{item.name} {item.han}판.</b> {item.text}</p>
           ))}
         </div>
       ) : null}
-      <div className="flex gap-1">
+
+      <div className="flex flex-col gap-1.5">
+        {match.seats.slice(1).map((seat, index) => {
+          const isTurn = match.turn === index + 1 && match.phase === "discard";
+          return (
+            <div
+              key={seat.name}
+              className="panel p-2"
+              style={isTurn ? { boxShadow: "inset 0 0 0 3px var(--dmg-ink)" } : undefined}
+            >
+              <p className="text-xs font-black">
+                {seat.name} · {seat.points.toLocaleString("ko-KR")}
+                {seat.riichi ? " · [리치]" : ""}
+                {isTurn ? " · 차례" : ""}
+              </p>
+              {seat.melds.length > 0 ? (
+                <p className="text-[11px] font-bold">
+                  부로 {seat.melds.map((m) => m.kinds.map(tileName).join("")).join(" · ")}
+                </p>
+              ) : null}
+              <p className="text-[11px] text-dim">
+                버림 {seat.discards.slice(-10).map((discard) => tileName(kindOf(discard.id))).join(" ") || "없음"}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {guide ? (
+        <p className="panel p-2 text-xs font-black" style={{ background: "var(--dmg-soft)" }}>
+          {guide}
+          {riichiAllowed ? " · 리치 가능한 패만 선택하세요" : ""}
+        </p>
+      ) : null}
+
+      {me.melds.length > 0 ? (
+        <p className="text-xs font-bold">
+          내 부로 {me.melds.map((m) => m.kinds.map(tileName).join("")).join(" · ")}
+        </p>
+      ) : null}
+
+      {/* Player hand with drawn tile gap, dora star, and riichi discard filter */}
+      <div className="flex gap-1 pt-1">
         {tiles.map((id, index) => {
           const drawn = match.tsumo === id && index === tiles.length - 1;
+          const isDora = doraSet.has(kindOf(id));
+          const blockedByRiichi = riichiAllowed != null && !riichiAllowed.has(id);
+          const isArmed = confirmMode && armedTile === id;
+          const label = tileName(kindOf(id));
           return (
             <button
               key={`${id}-${index}`}
               type="button"
-              className={`mj-tile ${drawn ? "rec" : ""}`}
-              disabled={!myTurn}
-              aria-label={tileName(kindOf(id))}
-              onClick={() => {
-                const next = discardTile(match, id, riichi && canRiichi(match));
-                if (next === match) return;
-                writeBlob("mahjong", next);
-                setRiichi(false);
-                fx("tap");
-              }}
+              className={`mj-tile ${drawn ? "rec ml-1.5" : ""} ${isArmed ? "armed" : ""} ${blockedByRiichi ? "dimmed" : ""}`}
+              disabled={!myTurn || blockedByRiichi}
+              aria-label={label}
+              aria-pressed={isArmed}
+              onClick={() => handleTileTap(id)}
             >
-              <b>{tileName(kindOf(id)).slice(0, 1)}</b>
-              <span>{tileName(kindOf(id)).slice(1)}</span>
+              {isDora ? <span className="absolute top-0 right-0.5 text-[8px] font-black">★</span> : null}
+              <b>{label.slice(0, 1)}</b>
+              <span>{label.slice(1)}</span>
             </button>
           );
         })}
       </div>
-      <p className="text-xs text-dim">내 버림 {me.discards.map((discard) => tileName(kindOf(discard.id))).join(" ")}</p>
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        {match.seats.map((seat) => <p key={seat.name}>{seat.name} {seat.points.toLocaleString("ko-KR")}</p>)}
+
+      <p className="text-xs text-dim">
+        내 버림 {me.discards.map((discard) => tileName(kindOf(discard.id))).join(" ") || "없음"}
+      </p>
+
+      <div className="panel grid grid-cols-2 gap-1 p-2 text-xs font-bold">
+        {match.seats.map((seat) => (
+          <p key={seat.name}>
+            {seat.name} {seat.points.toLocaleString("ko-KR")}
+            {seat.riichi ? " · 리치" : ""}
+          </p>
+        ))}
       </div>
+
       {match.result ? (
-        <div className="panel p-3">
+        <div className="panel gb-pop p-3">
           <h2 className="text-xl font-black">{match.result.title}</h2>
-          {match.result.lines.map((line) => <p key={line} className="text-sm">{line}</p>)}
+          {match.result.lines.map((line) => <p key={line} className="text-sm font-bold">{line}</p>)}
         </div>
       ) : null}
-      {match.phase === "win" || match.phase === "draw" ? (
-        <button type="button" className="film-btn" onClick={() => { writeBlob("mahjong", nextHand(match, nowMs() >>> 0)); fx("tap"); }}>다음 국</button>
-      ) : null}
       {match.phase === "match" ? <p className="text-sm font-bold">반이 끝났습니다. 점수가 기록됐어요.</p> : null}
+
+      <PlayControlSlot>
+        <div className="hand-actions">
+          {pendingForMe ? (
+            <div className="grid grid-cols-2 gap-2">
+              {pendingForMe.ron ? <button type="button" className="film-btn" onClick={() => commit(callRon(match), "win")}>론</button> : null}
+              {pendingForMe.pon ? <button type="button" className="film-btn" onClick={() => commit(callPon(match), "score")}>퐁</button> : null}
+              {pendingForMe.kan ? <button type="button" className="film-btn" onClick={() => commit(callKan(match), "score")}>깡</button> : null}
+              {pendingForMe.chi.map((pattern) => (
+                <button key={pattern.join("-")} type="button" className="film-btn" onClick={() => commit(callChi(match, pattern), "score")}>
+                  치 {pattern.map(tileName).join("")}
+                </button>
+              ))}
+              <button type="button" className="film-btn ghost" onClick={() => commit(passCall(match), "tap")}>패스</button>
+            </div>
+          ) : null}
+          {tsumoReady ? (
+            <button type="button" className="film-btn" onClick={() => commit(callTsumo(match), "win")}>쯔모 화료!</button>
+          ) : null}
+          {myTurn && (riichiReady || ankans.length > 0) ? (
+            <div className="flex flex-wrap gap-2">
+              {riichiReady ? (
+                <button
+                  type="button"
+                  className={riichi ? "film-btn flex-1" : "film-btn ghost flex-1"}
+                  onClick={() => {
+                    setRiichi((value) => !value);
+                    setArmedTile(null);
+                    fx("tap");
+                  }}
+                >
+                  {riichi ? "리치 취소" : "리치 선언"}
+                </button>
+              ) : null}
+              {ankans.map((kind) => (
+                <button key={kind} type="button" className="film-btn ghost" onClick={() => commit(callAnkan(match, kind), "score")}>
+                  {tileName(kind)} 깡
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {match.phase === "win" || match.phase === "draw" ? (
+            <button type="button" className="film-btn" onClick={() => { setRiichi(false); setArmedTile(null); writeBlob("mahjong", nextHand(match, nowMs() >>> 0)); fx("tap"); }}>
+              다음 국
+            </button>
+          ) : null}
+        </div>
+      </PlayControlSlot>
     </div>
   );
 }

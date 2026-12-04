@@ -30,38 +30,6 @@ test("gostop hand wraps with no horizontal scroll", async ({ page }) => {
   }
 });
 
-test("seven hands stay inside the screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/games/seven");
-  await page.getByTestId("start-card").getByRole("button", { name: "시작" }).click();
-  await page.getByRole("button", { name: "상대 3" }).click();
-  await page.getByRole("button", { name: "딜" }).click();
-  await page.locator("[data-testid=stud-card-0]").click();
-  await page.locator("[data-testid=stud-card-0]").click();
-  await page.evaluate(() => {
-    const save = JSON.parse(localStorage.getItem("film-pocket-v1") || "{}");
-    const table = save.blobs.seven;
-    for (const seat of table.seats) {
-      while (seat.cards.length < 7) {
-        const last = seat.cards[seat.cards.length - 1];
-        seat.cards.push({ r: 2 + (seat.cards.length % 13), s: seat.cards.length % 4, up: seat.cards.length < 6 });
-        void last;
-      }
-    }
-    localStorage.setItem("film-pocket-v1", JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByTestId("start-card").getByRole("button", { name: "시작" }).click();
-  await expect(page.locator(".card-row").first().locator(".pk-card")).toHaveCount(7);
-  await expect(page.locator(".card-row").last().locator(".pk-card")).toHaveCount(7);
-  for (const width of [360, 390, 430]) {
-    await page.setViewportSize({ width, height: 844 });
-    const box = await fits(page);
-    expect(box.docOk, JSON.stringify(box)).toBe(true);
-    expect(box.stageOk, JSON.stringify(box)).toBe(true);
-  }
-});
-
 async function boardOf(page: Page) {
   return page.evaluate(() => {
     const raw = localStorage.getItem("film-pocket-v1");

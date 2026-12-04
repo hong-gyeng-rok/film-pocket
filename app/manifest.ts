@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "필름포켓",
     short_name: "필름포켓",
-    description: "주머니에 넣는 스물아홉 개의 작은 게임",
+    description: "주머니에 넣는 스물일곱 개의 작은 게임",
     start_url: "/",
     scope: "/",
     display: "standalone",

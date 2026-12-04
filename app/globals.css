@@ -564,32 +564,6 @@ a {
   opacity: 0.45;
 }
 
-.card-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-}
-
-.card-hit {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-}
-
-.card-row .pk-card {
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  aspect-ratio: 5 / 7;
-}
-
 .hand-actions {
   display: flex;
   flex-direction: column;
@@ -1041,4 +1015,52 @@ a {
 
 .gb-blink {
   animation: gb-blink 0.45s steps(1) infinite;
+}
+
+.gb-shake {
+  animation: gb-shake 220ms steps(4, end);
+}
+
+.gb-pop {
+  animation: gb-pop 150ms steps(2, end);
+}
+
+@keyframes gb-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes gb-pop {
+  0% { transform: scale(0.86); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.sudo-notes {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  align-items: center;
+  justify-items: center;
+  font-size: 8px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.nono-mid-r {
+  border-bottom: 3px solid var(--dmg-ink);
+}
+
+.nono-mid-c {
+  border-right: 3px solid var(--dmg-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-shake,
+  .gb-pop {
+    animation: none;
+  }
 }

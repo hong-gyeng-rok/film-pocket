@@ -141,7 +141,7 @@ export function resetStoredGame(slug: string) {
     });
     return;
   }
-  if (slug === "battler" || slug === "poker" || slug === "mahjong" || slug === "seven" || slug === "blackjack" || slug === "gostop" || slug === "onecard") {
+  if (slug === "battler" || slug === "poker" || slug === "mahjong" || slug === "blackjack" || slug === "gostop") {
     updateSave((data) => {
       delete data.blobs[slug];
     });
@@ -158,7 +158,6 @@ export function formatRecord(
   if (track === "label") return save.labels[slug] ?? "아직 없음";
   const score = save.scores[slug];
   if (score == null) return "아직 없음";
-  if (slug === "reaction") return `최고 ${Math.round(score)}ms`;
   if (slug === "mines") return `최고 ${score.toFixed(1)}초`;
   if (slug === "battler") return `최고 ${score}층`;
   if (track === "low") return `최고 ${score}`;

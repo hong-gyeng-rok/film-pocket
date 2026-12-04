@@ -12,32 +12,27 @@ import { CatchGame } from "@/games/catch";
 import { CollectGame } from "@/games/collect";
 import { FlappyGame } from "@/games/flappy";
 import { GoStopGame } from "@/games/gostop";
-import { HexGame } from "@/games/hex";
-import { KnifeGame } from "@/games/knife";
 import { MahjongGame } from "@/games/mahjong";
 import { MergeGame } from "@/games/merge";
 import { MinesGame } from "@/games/mines";
-import { OneCardGame } from "@/games/onecard";
+import { NonogramGame } from "@/games/nonogram";
 import { PokerGame } from "@/games/poker";
-import { PuzzlesGame } from "@/games/puzzles";
 import { QuestGame } from "@/games/quest";
-import { ReactionGame } from "@/games/reaction";
-import { RopeGame } from "@/games/rope";
 import { RunnerGame } from "@/games/runner";
 import { ScoundrelGame } from "@/games/scoundrel";
-import { SevenGame } from "@/games/seven";
 import { SnakeGame } from "@/games/snake";
 import { StackGame } from "@/games/stack";
-import { SurvivorGame } from "@/games/survivor";
 import { StoryGame } from "@/games/story";
+import { SudokuGame } from "@/games/sudoku";
+import { SurvivorGame } from "@/games/survivor";
 import { TwinStickGame } from "@/games/twinstick";
 import { Twenty48Game } from "@/games/twenty48";
+import { WordGame } from "@/games/word";
 import type { GameProps } from "@/lib/types";
 
 export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
   flappy: FlappyGame,
   stack: StackGame,
-  rope: RopeGame,
   "2048": Twenty48Game,
   runner: RunnerGame,
   snake: SnakeGame,
@@ -48,19 +43,16 @@ export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
   mahjong: MahjongGame,
   blocks: BlocksGame,
   mines: MinesGame,
-  hex: HexGame,
-  knife: KnifeGame,
-  reaction: ReactionGame,
   survivor: SurvivorGame,
   twinstick: TwinStickGame,
   quest: QuestGame,
   poker: PokerGame,
-  seven: SevenGame,
   blackjack: BlackjackGame,
   gostop: GoStopGame,
-  onecard: OneCardGame,
   scoundrel: ScoundrelGame,
-  puzzles: PuzzlesGame,
+  word: WordGame,
+  sudoku: SudokuGame,
+  nonogram: NonogramGame,
   story: StoryGame,
   battler: BattlerGame,
   brewery: BreweryGame,

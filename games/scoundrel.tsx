@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PlayControlSlot } from "@/components/play-controls";
 import { RulesSheet } from "@/components/rules-sheet";
+import { fx } from "@/lib/feedback";
 import {
   avoidRoom,
   createRun,
@@ -65,12 +66,13 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
 
   const card = picked == null ? null : run.room[picked] ?? null;
   const avoid = avoidState(run);
+  const cleared = Math.max(0, 44 - run.deck.length - run.room.length);
 
   return (
     <div className={color ? "scoundrel scoundrel-color" : "scoundrel"} data-color={color ? "1" : "0"}>
       <div className="scoundrel-hud">
         <span data-testid="scoundrel-hp">HP {run.hp}/20</span>
-        <span>덱 {run.deck.length}</span>
+        <span>덱 {run.deck.length} · {cleared}/44</span>
         <span>{run.deck.length ? `처리 ${run.played}/3` : `남은 ${run.room.length}`}</span>
       </div>
       <div className="panel h-3 overflow-hidden"><span className="block h-full bg-accent" style={{ width: `${(run.hp / 20) * 100}%` }} /></div>
@@ -84,7 +86,10 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
             color={color}
             pressed={picked === index}
             disabled={paused || run.phase !== "play"}
-            onClick={() => setPicked(picked === index ? null : index)}
+            onClick={() => {
+              setPicked(picked === index ? null : index);
+              fx("tap");
+            }}
           />
         ))}
       </div>
@@ -97,7 +102,10 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
             onWeapon={() => act(picked as number, "weapon")}
             onBare={() => act(picked as number, "bare")}
             onAuto={() => act(picked as number, "auto")}
-            onCancel={() => setPicked(null)}
+            onCancel={() => {
+              setPicked(null);
+              fx("tap");
+            }}
           />
         ) : null}
         <button
@@ -106,13 +114,25 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
           data-ready={avoid.ready ? "1" : "0"}
           disabled={paused || !avoid.ready}
           aria-label={avoid.label}
-          onClick={() => { setPicked(null); store.set(avoidRoom(run)); }}
+          onClick={() => {
+            setPicked(null);
+            store.set(avoidRoom(run));
+            fx("tap");
+          }}
         >
           <span>{avoid.title}</span>
           <span className="text-xs">{avoid.detail}</span>
         </button>
         {run.phase !== "play" ? (
-          <button type="button" className="film-btn" onClick={() => { setPicked(null); store.set(createRun((Math.random() * 1e9) >>> 0)); }}>
+          <button
+            type="button"
+            className="film-btn"
+            onClick={() => {
+              setPicked(null);
+              store.set(createRun((Math.random() * 1e9) >>> 0));
+              fx("tap");
+            }}
+          >
             새 던전 · 점수 {scoreRun(run)}
           </button>
         ) : null}
@@ -123,8 +143,15 @@ export function ScoundrelGame({ paused, onScore }: GameProps) {
 
   function act(index: number, mode: "auto" | "weapon" | "bare") {
     if (!run) return;
+    const chosen = run.room[index];
     setPicked(null);
-    store.set(playCard(run, index, mode));
+    const next = playCard(run, index, mode);
+    store.set(next);
+    if (next.phase === "clear") fx("win");
+    else if (next.phase === "dead") fx("fail");
+    else if (chosen && isMonster(chosen)) fx(next.hp < run.hp ? "hit" : "score");
+    else if (chosen && isPotion(chosen) && next.hp > run.hp) fx("score");
+    else fx("tap");
   }
 }
 
@@ -241,7 +268,13 @@ function ActionPanel({
   if (isMonster(card)) {
     const allowed = weaponAllows(run, card.r);
     const weaponDamage = run.weapon ? Math.max(0, card.r - run.weapon.r) : 0;
-    const weaponText = !run.weapon ? "무기 없음" : allowed ? `피해 ${weaponDamage}` : `불가 · ${run.lastKill} 미만만`;
+    const hpAfterWeapon = run.hp - weaponDamage;
+    const hpAfterBare = run.hp - card.r;
+    const weaponText = !run.weapon
+      ? "무기 없음"
+      : allowed
+        ? `피해 ${weaponDamage} (${hpAfterWeapon <= 0 ? "사망" : `HP ${hpAfterWeapon}`})`
+        : `불가 · ${run.lastKill} 미만만`;
     return (
       <div className="scoundrel-action" data-testid="scoundrel-action">
         <p className="text-sm font-black">몬스터 {card.r}. 고르기 전에는 체력이 안 줄어요.</p>
@@ -249,7 +282,7 @@ function ActionPanel({
           <span>이 무기로</span><span>{weaponText}</span>
         </button>
         <button type="button" className="film-btn ghost" disabled={paused} onClick={onBare}>
-          <span>맨손</span><span>피해 {card.r}</span>
+          <span>맨손</span><span>피해 {card.r} ({hpAfterBare <= 0 ? "사망" : `HP ${hpAfterBare}`})</span>
         </button>
         <button type="button" className="film-btn ghost" onClick={onCancel}>돌아가기</button>
       </div>
@@ -257,7 +290,13 @@ function ActionPanel({
   }
   const potion = isPotion(card);
   const label = isWeapon(card) ? "장착하기" : run.potionUsed ? "버리기" : "마시기";
-  const detail = isWeapon(card) ? "사슬이 초기화됩니다" : run.potionUsed ? "이번 방은 이미 마셨습니다" : `체력 +${card.r}`;
+  const healedTo = Math.min(20, run.hp + card.r);
+  const gain = healedTo - run.hp;
+  const detail = isWeapon(card)
+    ? "사슬이 초기화됩니다"
+    : run.potionUsed
+      ? "이번 방은 이미 마셨습니다"
+      : `체력 +${gain} (HP ${healedTo}/20)`;
   return (
     <div className="scoundrel-action" data-testid="scoundrel-action">
       <p className="text-sm font-black">{potion ? "포션" : "무기"} {card.r}</p>

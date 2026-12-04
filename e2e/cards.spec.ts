@@ -23,17 +23,6 @@ test("mines size is chosen on the start card", async ({ page }) => {
   await expect(page.getByTestId("start-card")).toHaveCount(0);
 });
 
-test("seven poker folds a hand", async ({ page }) => {
-  const errors = await openGame(page, "seven");
-  await page.getByRole("button", { name: "딜" }).click();
-  await page.getByTestId("stud-card-0").click();
-  await page.getByTestId("stud-card-0").click();
-  await expect(page.getByRole("button", { name: "다이" })).toBeVisible({ timeout: 8000 });
-  await page.getByRole("button", { name: "다이" }).click();
-  await expect(page.locator("p.panel").filter({ hasText: "가져갑니다" })).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
 test("blackjack stands a hand", async ({ page }) => {
   const errors = await openGame(page, "blackjack");
   await page.getByRole("button", { name: "혼자" }).click();
@@ -67,41 +56,5 @@ test("go-stop plays until the hand is settled", async ({ page }) => {
     break;
   }
   await expect(page.locator("p.panel").filter({ hasText: /정산|점수를 낸 사람이 없습니다/ })).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test("one-card plays a round", async ({ page }) => {
-  test.setTimeout(120000);
-  const errors = await openGame(page, "onecard");
-  await page.getByRole("button", { name: "딜" }).click();
-  for (let step = 0; step < 180; step += 1) {
-    if (await page.locator("p.panel").filter({ hasText: "승리" }).isVisible().catch(() => false)) break;
-    if (await page.getByRole("button", { name: "다음 판" }).isVisible().catch(() => false)) break;
-    if (await page.getByRole("button", { name: "원카드" }).isVisible().catch(() => false)) {
-      await page.getByRole("button", { name: "원카드" }).click();
-      continue;
-    }
-    if (await page.getByRole("button", { name: "쌓기" }).isVisible().catch(() => false)) {
-      await page.getByRole("button", { name: "쌓기" }).click();
-      continue;
-    }
-    const suit = page.getByRole("button", { name: "스페이드" });
-    if (await suit.isVisible().catch(() => false)) {
-      await suit.click();
-      continue;
-    }
-    const card = page.locator("[data-testid=play-card]:not([disabled])").first();
-    if (await card.isVisible().catch(() => false)) {
-      await card.click();
-      continue;
-    }
-    const draw = page.getByRole("button", { name: /받기|드로우/ });
-    if (await draw.isVisible().catch(() => false)) {
-      await draw.click();
-      continue;
-    }
-    await page.waitForTimeout(200);
-  }
-  await expect(page.locator("p.panel").filter({ hasText: "승리" })).toBeVisible();
   expect(errors).toEqual([]);
 });
