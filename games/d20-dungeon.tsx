@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
 import {
+  ALL_ENDINGS,
   applyBoost,
   canAffordChoice,
   chooseOption,
@@ -14,14 +15,14 @@ import {
   getBoostPower,
   getCheckModifiers,
   getClassDef,
+  getEffectiveDc,
   getEvent,
   getRelic,
   nextFloor,
   ownedRelics,
   pickRelic,
-  rerollCheck,
 } from "@/lib/d20-dungeon/engine";
-import type { ClassId, DungeonRunState, StatKey } from "@/lib/d20-dungeon/types";
+import type { ClassId, DungeonBlob, DungeonRunState, StatKey } from "@/lib/d20-dungeon/types";
 import { nowMs } from "@/lib/rng";
 import { writeBlob } from "@/lib/storage";
 import { useLatest } from "@/lib/use-latest";
@@ -29,11 +30,11 @@ import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
 
 const RULES = [
-  "전사·도적·마법사 중 하나를 골라 1층부터 12층 보스까지 돌파하는 D20 던전입니다.",
-  "각 층 조우에서 3개 선택지 중 하나를 고르면 1d20 + 스탯 보정 + 유물 보정으로 DC 판정을 합니다.",
-  "굴림 전이나 직후에 리롤(재굴림) 또는 보정(+3) 토큰을 써서 아슬아슬한 실패를 뒤집을 수 있습니다.",
-  "자연 20은 대성공(무조건 성공 + HP/골드 보너스), 자연 1은 대실패(추가 피해, 리롤로만 회피)입니다.",
-  "판정에 실패해도 즉시 끝나지 않고 HP가 0이 될 때만 원정이 종료됩니다.",
+  "전사·도적·마법사 중 하나를 골라 죽거나 엔딩(해피·배드)에 도달할 때까지 끝없이 내려가는 D20 던전입니다.",
+  "리롤은 불가능합니다. 각 주사위 굴림마다 보정(+3) 토큰을 최대 1회만(굴림 전 또는 직후) 적용할 수 있습니다.",
+  "자연 20은 대성공(무조건 성공 + HP/골드/보정 +1), 자연 1은 대실패(추가 피해 HP -1, 보정 불가)입니다.",
+  "4개 층마다 보정 +1이 자동 회복되며, 유물과 선택지를 통해 HP·골드·보정을 빌드할 수 있습니다.",
+  "6층 이후 곳곳에서 해피·배드 엔딩 분기가 등장하며, 엔딩을 거부하고 13층 이상 무한 심연으로 계속 내려갈 수도 있습니다.",
 ];
 
 const STAT_LABEL: Record<StatKey, string> = {
@@ -43,13 +44,23 @@ const STAT_LABEL: Record<StatKey, string> = {
   NONE: "무판정",
 };
 
-function isRun(value: unknown): value is DungeonRunState {
-  return Boolean(
-    value &&
-      typeof value === "object" &&
-      (value as DungeonRunState).v === 1 &&
-      typeof (value as DungeonRunState).currentEventId === "string",
-  );
+const EMPTY_BLOB: DungeonBlob = { v: 2, run: null, endings: [] };
+
+function readDungeonBlob(value: unknown): DungeonBlob {
+  if (!value || typeof value !== "object") return EMPTY_BLOB;
+  const candidate = value as Partial<DungeonBlob>;
+  if (candidate.v !== 2) return EMPTY_BLOB;
+  const endings = Array.isArray(candidate.endings)
+    ? candidate.endings.filter((id): id is string => typeof id === "string")
+    : [];
+  const run =
+    candidate.run &&
+    typeof candidate.run === "object" &&
+    candidate.run.v === 2 &&
+    typeof candidate.run.currentEventId === "string"
+      ? candidate.run
+      : null;
+  return { v: 2, run, endings };
 }
 
 function fmtSigned(n: number) {
@@ -58,32 +69,76 @@ function fmtSigned(n: number) {
 
 export function D20DungeonGame({ paused, onScore }: GameProps) {
   const save = useSave();
-  const run = isRun(save.blobs["d20-dungeon"]) ? save.blobs["d20-dungeon"] : null;
+  const blob = readDungeonBlob(save.blobs["d20-dungeon"]);
+  const run = blob.run;
   const [showRelics, setShowRelics] = useState(false);
+  const [showEndings, setShowEndings] = useState(false);
   const [preBoost, setPreBoost] = useState(false);
   const scoreRef = useLatest(onScore);
 
   useEffect(() => {
     if (!run) return;
-    const progress = run.phase === "victory" ? run.maxFloor : Math.max(run.clearedFloors, run.floor - 1);
-    if (progress > 0) scoreRef.current(progress);
+    scoreRef.current(run.floor);
   }, [run, scoreRef]);
 
-  const commit = (next: DungeonRunState, sound: "tap" | "score" | "win" | "fail" = "tap") => {
-    writeBlob("d20-dungeon", next);
+  const commitRun = (next: DungeonRunState | null, sound: "tap" | "score" | "win" | "fail" = "tap") => {
+    const endingId = next?.ending?.id;
+    const endings =
+      endingId && !blob.endings.includes(endingId) ? [...blob.endings, endingId] : blob.endings;
+    writeBlob("d20-dungeon", { v: 2, run: next, endings } satisfies DungeonBlob);
     fx(sound);
   };
+
+  const endingDexPanel = showEndings ? (
+    <section className="panel p-2.5" aria-label="엔딩 도감">
+      <div className="mb-1.5 flex items-center justify-between text-xs font-black">
+        <span>발견한 엔딩 ({blob.endings.length}/{ALL_ENDINGS.length})</span>
+        <span className="text-dim">{Math.round((blob.endings.length / Math.max(1, ALL_ENDINGS.length)) * 100)}%</span>
+      </div>
+      <ul className="grid grid-cols-2 gap-1.5 text-xs">
+        {ALL_ENDINGS.map((item, idx) => {
+          const found = blob.endings.includes(item.id);
+          return (
+            <li
+              key={item.id}
+              className="border-2 border-accent p-1.5"
+              style={{ opacity: found ? 1 : 0.55 }}
+            >
+              <p className="font-black">
+                {String(idx + 1).padStart(2, "0")}. {found ? item.title : "???"}
+              </p>
+              <p className="text-[10px] text-dim">
+                {found ? (item.tone === "HAPPY" ? "해피 엔딩" : "배드 엔딩") : "미발견"}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ) : null;
 
   if (!run) {
     return (
       <div className="scroll-pad">
-        <header>
-          <p className="text-xs font-bold tracking-[0.16em] text-ember">12F D20 TEXT DUNGEON</p>
-          <h2 className="mt-1 text-2xl font-black">직업을 고르세요</h2>
-          <p className="mt-1 text-xs leading-5 text-dim">
-            주사위 눈금과 보정, 유물 조합으로 12층 수호자를 돌파하세요.
-          </p>
+        <header className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold tracking-[0.16em] text-ember">ENDLESS D20 DUNGEON</p>
+            <h2 className="mt-1 text-2xl font-black">직업을 고르세요</h2>
+            <p className="mt-1 text-xs leading-5 text-dim">
+              리롤 없이, 매 굴림 1회 보정으로 끝없는 던전과 6종의 엔딩을 탐색하세요.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="d20-mini-btn shrink-0"
+            aria-expanded={showEndings}
+            onClick={() => setShowEndings((open) => !open)}
+          >
+            엔딩 {blob.endings.length}/{ALL_ENDINGS.length}
+          </button>
         </header>
+
+        {endingDexPanel}
 
         <div className="flex flex-col gap-2.5">
           {CLASSES.map((cls) => (
@@ -96,7 +151,8 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
               onClick={() => {
                 setPreBoost(false);
                 setShowRelics(false);
-                commit(createRun(cls.id, nowMs() >>> 0), "tap");
+                setShowEndings(false);
+                commitRun(createRun(cls.id, nowMs() >>> 0), "tap");
               }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -108,7 +164,6 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                 <span className="d20-pill">STR +{cls.stats.STR}</span>
                 <span className="d20-pill">DEX +{cls.stats.DEX}</span>
                 <span className="d20-pill">INT +{cls.stats.INT}</span>
-                <span className="d20-pill">리롤 {cls.rerolls}</span>
                 <span className="d20-pill">보정 {cls.boosts}</span>
                 {cls.startRelics > 0 ? <span className="d20-pill">유물 +{cls.startRelics}</span> : null}
               </div>
@@ -134,17 +189,31 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
       <section className="panel p-2.5" aria-label="상태">
         <div className="flex items-center justify-between gap-2 text-xs font-black">
           <span>
-            {run.floor}/{run.maxFloor}F{event.isBoss ? " · BOSS" : ""} · {cls.name}
+            {run.floor}F{event.isBoss ? " · BOSS" : ""} · {cls.name}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span>{run.gold}G</span>
             <button
               type="button"
               className="d20-mini-btn"
               aria-expanded={showRelics}
-              onClick={() => setShowRelics((open) => !open)}
+              onClick={() => {
+                setShowRelics((open) => !open);
+                setShowEndings(false);
+              }}
             >
               유물 {relics.length}
+            </button>
+            <button
+              type="button"
+              className="d20-mini-btn"
+              aria-expanded={showEndings}
+              onClick={() => {
+                setShowEndings((open) => !open);
+                setShowRelics(false);
+              }}
+            >
+              엔딩 {blob.endings.length}/{ALL_ENDINGS.length}
             </button>
           </div>
         </div>
@@ -161,7 +230,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
             STR {fmtSigned(run.stats.STR)} · DEX {fmtSigned(run.stats.DEX)} · INT {fmtSigned(run.stats.INT)}
           </span>
           <span className="text-ember">
-            리롤 {run.rerolls} · 보정(+{boostPower}) {run.boosts}
+            보정(+{boostPower}) {run.boosts} · 굴림당 1회
           </span>
         </div>
       </section>
@@ -184,12 +253,14 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
         </section>
       ) : null}
 
+      {endingDexPanel}
+
       {/* Encounter Phase */}
       {run.phase === "encounter" ? (
         <>
           <article className="panel p-3.5" data-testid="encounter-card">
             <p className="text-[11px] font-black tracking-wider text-ember">
-              {event.isBoss ? "FINAL BOSS · 12층" : `${run.floor}층 조우`}
+              {event.isBoss ? `GUARDIAN · ${run.floor}층` : `${run.floor}층 조우`}
             </p>
             <h2 className="mt-1 text-lg font-black">{event.title}</h2>
             <p className="mt-2 text-sm leading-6">{event.description}</p>
@@ -204,7 +275,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
               onClick={() => setPreBoost((v) => !v)}
             >
               {usePreBoost
-                ? `굴림 전 보정 +${boostPower} 예약됨 (탭해 해제)`
+                ? `이번 굴림에 보정 +${boostPower} 예약됨 (1회 한정 · 탭해 해제)`
                 : `굴림 전 보정 +${boostPower} 미리 걸기 (남은 ${run.boosts})`}
             </button>
           ) : null}
@@ -212,10 +283,15 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
           <div className="flex flex-col gap-2">
             {event.choices.map((choice) => {
               const affordable = canAffordChoice(run, choice);
-              const mods = getCheckModifiers(run, choice.stat, choice.dc);
-              const chance = estimateSuccessChance(run, choice);
+              const dc = getEffectiveDc(run.floor, choice);
+              const mods = getCheckModifiers(run, choice.stat, dc);
+              const totalMod = mods.totalMod + (usePreBoost ? boostPower : 0);
+              const chance = estimateSuccessChance(run, choice, usePreBoost);
               const isCheck = choice.stat !== "NONE";
-              const cost = !isCheck && (choice.onSuccess.goldDelta ?? 0) < 0 ? Math.abs(choice.onSuccess.goldDelta ?? 0) : 0;
+              const cost =
+                !isCheck && (choice.onSuccess.goldDelta ?? 0) < 0
+                  ? Math.abs(choice.onSuccess.goldDelta ?? 0)
+                  : 0;
 
               return (
                 <button
@@ -227,10 +303,11 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                   onClick={() => {
                     const next = chooseOption(run, choice.id, usePreBoost);
                     setPreBoost(false);
-                    if (next.phase === "gameover") commit(next, "fail");
-                    else if (next.phase === "victory") commit(next, "win");
-                    else if (next.phase === "relic-pick") commit(next, "score");
-                    else commit(next, "tap");
+                    if (next.phase === "gameover") commitRun(next, "fail");
+                    else if (next.phase === "ending") {
+                      commitRun(next, next.ending?.tone === "HAPPY" ? "win" : "fail");
+                    } else if (next.phase === "relic-pick") commitRun(next, "score");
+                    else commitRun(next, "tap");
                   }}
                 >
                   <span className="text-left text-sm font-black leading-snug">{choice.label}</span>
@@ -238,10 +315,10 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                     {isCheck ? (
                       <>
                         <span className="d20-pill">
-                          {STAT_LABEL[choice.stat]} DC {choice.dc}
+                          {STAT_LABEL[choice.stat]} DC {dc}
                         </span>
                         <span className="text-ember">
-                          보정 {fmtSigned(mods.totalMod)} · 성공률 {chance}%
+                          보정 {fmtSigned(totalMod)} · 성공률 {chance}%
                         </span>
                       </>
                     ) : (
@@ -260,7 +337,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
         </>
       ) : null}
 
-      {/* Rolled / Intervention Phase */}
+      {/* Rolled / Single-Boost Intervention Phase */}
       {run.phase === "rolled" && run.roll ? (
         <section className="panel gb-pop p-3.5" data-testid="roll-panel">
           <p className="text-[11px] font-black text-ember">
@@ -305,48 +382,42 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
               ) : null}
               {run.roll.isFumble ? (
                 <p className="mt-0.5 text-[11px] font-bold text-ember">
-                  대실패는 보정 토큰이 통하지 않습니다. 리롤로 회피하세요!
+                  자연 1 대실패에는 보정을 적용할 수 없습니다.
                 </p>
               ) : null}
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 flex flex-col gap-2">
             <button
               type="button"
-              className="film-btn ghost min-h-[42px] text-xs"
-              data-testid="reroll-btn"
-              disabled={paused || run.rerolls <= 0}
-              onClick={() => commit(rerollCheck(run), "tap")}
-            >
-              리롤 ({run.rerolls})
-            </button>
-            <button
-              type="button"
-              className="film-btn ghost min-h-[42px] text-xs"
+              className="film-btn ghost min-h-[42px] w-full text-xs"
               data-testid="boost-btn"
-              disabled={paused || run.boosts <= 0 || run.roll.isFumble}
-              onClick={() => commit(applyBoost(run), "score")}
+              disabled={paused || run.boosts <= 0 || run.roll.boostUsed || run.roll.isFumble}
+              onClick={() => commitRun(applyBoost(run), "score")}
             >
-              보정 +{boostPower} ({run.boosts})
+              {run.roll.boostUsed
+                ? `이번 굴림 보정(+${run.roll.boostApplied}) 적용 완료`
+                : `보정 +${boostPower} 적용 (굴림당 1회 · 남은 ${run.boosts})`}
+            </button>
+
+            <button
+              type="button"
+              className="film-btn w-full"
+              data-testid="confirm-roll-btn"
+              disabled={paused}
+              onClick={() => {
+                const next = confirmRoll(run);
+                if (next.phase === "gameover") commitRun(next, "fail");
+                else if (next.phase === "ending") {
+                  commitRun(next, next.ending?.tone === "HAPPY" ? "win" : "fail");
+                } else if (next.lastResult?.success) commitRun(next, "score");
+                else commitRun(next, "fail");
+              }}
+            >
+              {run.roll.success ? "성공 결과 확정" : "실패 결과 확정"}
             </button>
           </div>
-
-          <button
-            type="button"
-            className="film-btn mt-2 w-full"
-            data-testid="confirm-roll-btn"
-            disabled={paused}
-            onClick={() => {
-              const next = confirmRoll(run);
-              if (next.phase === "gameover") commit(next, "fail");
-              else if (next.phase === "victory") commit(next, "win");
-              else if (next.lastResult?.success) commit(next, "score");
-              else commit(next, "fail");
-            }}
-          >
-            {run.roll.success ? "성공 결과 확정" : "실패 결과 확정"}
-          </button>
         </section>
       ) : null}
 
@@ -372,7 +443,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                 className="d20-choice"
                 data-testid="relic-option"
                 disabled={paused}
-                onClick={() => commit(pickRelic(run, relic.id), "score")}
+                onClick={() => commitRun(pickRelic(run, relic.id), "score")}
               >
                 <span className="text-sm font-black">{relic.name}</span>
                 <span className="mt-1 block text-xs text-dim">{relic.description}</span>
@@ -402,6 +473,9 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
             {run.lastResult.goldDelta !== 0 ? (
               <span className="d20-pill">골드 {fmtSigned(run.lastResult.goldDelta)}G</span>
             ) : null}
+            {run.lastResult.boostDelta !== 0 ? (
+              <span className="d20-pill">보정 {fmtSigned(run.lastResult.boostDelta)}</span>
+            ) : null}
             {run.lastResult.gainedRelicId ? (
               <span className="d20-pill">유물 · {getRelic(run.lastResult.gainedRelicId)?.name}</span>
             ) : null}
@@ -411,32 +485,42 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
             className="film-btn mt-3 w-full"
             data-testid="next-floor-btn"
             disabled={paused}
-            onClick={() => commit(nextFloor(run), "tap")}
+            onClick={() => commitRun(nextFloor(run), "tap")}
           >
-            {event.isBoss && !run.lastResult.success
-              ? "12층 보스에게 다시 도전"
-              : run.floor + 1 === run.maxFloor
-                ? "12층 최종 보스전으로"
-                : `${run.floor + 1}층으로 이동`}
+            {(run.floor + 1) % 12 === 0
+              ? `${run.floor + 1}층 수호자 방으로`
+              : `${run.floor + 1}층으로 이동`}
           </button>
         </section>
       ) : null}
 
-      {/* Victory / Game Over */}
-      {run.phase === "victory" || run.phase === "gameover" ? (
+      {/* Ending / Game Over */}
+      {run.phase === "ending" || run.phase === "gameover" ? (
         <section className="panel gb-pop p-4" data-testid="end-panel">
           <p className="text-xs font-black text-ember">
-            {run.phase === "victory" ? "DUNGEON CLEAR" : "RUN OVER"}
+            {run.phase === "gameover"
+              ? "RUN OVER · 사망"
+              : run.ending?.tone === "HAPPY"
+                ? "HAPPY ENDING"
+                : "BAD ENDING"}
           </p>
           <h2 className="mt-1 text-2xl font-black">
-            {run.phase === "victory" ? "12층 심연 돌파!" : `${run.floor}층에서 쓰러졌습니다`}
+            {run.phase === "gameover"
+              ? `${run.floor}층에서 쓰러졌습니다`
+              : run.ending?.title ?? "원정 종료"}
           </h2>
-          {run.lastResult ? <p className="mt-2 text-sm leading-6">{run.lastResult.log}</p> : null}
+          <p className="mt-2 text-sm leading-6">
+            {run.phase === "ending" && run.ending
+              ? run.ending.epilogue
+              : run.lastResult?.log ?? ""}
+          </p>
           <div className="mt-3 grid grid-cols-2 gap-1.5 text-xs font-bold">
+            <span className="d20-pill">도달 · {run.floor}층</span>
             <span className="d20-pill">직업 · {cls.name}</span>
-            <span className="d20-pill">보유 골드 · {run.gold}G</span>
-            <span className="d20-pill">성공 {run.successes}회 · 대성공 {run.crits}</span>
+            <span className="d20-pill">골드 · {run.gold}G</span>
             <span className="d20-pill">유물 {relics.length}개</span>
+            <span className="d20-pill">성공 {run.successes} · 대성공 {run.crits}</span>
+            <span className="d20-pill">엔딩 {blob.endings.length}/{ALL_ENDINGS.length}</span>
           </div>
           <div className="mt-4 flex flex-col gap-2">
             <button
@@ -445,7 +529,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
               disabled={paused}
               onClick={() => restartWith(run.classId)}
             >
-              {cls.name}(으)로 다시 도전
+              {cls.name}(으)로 새 원정
             </button>
             <button
               type="button"
@@ -453,8 +537,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
               disabled={paused}
               onClick={() => {
                 setShowRelics(false);
-                writeBlob("d20-dungeon", null);
-                fx("tap");
+                commitRun(null, "tap");
               }}
             >
               직업 다시 고르기
@@ -482,6 +565,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
   function restartWith(classId: ClassId) {
     setPreBoost(false);
     setShowRelics(false);
-    commit(createRun(classId, nowMs() >>> 0), "tap");
+    setShowEndings(false);
+    commitRun(createRun(classId, nowMs() >>> 0), "tap");
   }
 }

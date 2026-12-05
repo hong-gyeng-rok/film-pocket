@@ -141,7 +141,18 @@ export function resetStoredGame(slug: string) {
     });
     return;
   }
-  if (slug === "battler" || slug === "poker" || slug === "mahjong" || slug === "blackjack" || slug === "gostop" || slug === "d20-dungeon") {
+  if (slug === "d20-dungeon") {
+    updateSave((data) => {
+      const prev = data.blobs["d20-dungeon"] as { endings?: string[] } | undefined;
+      data.blobs["d20-dungeon"] = {
+        v: 2,
+        run: null,
+        endings: Array.isArray(prev?.endings) ? prev.endings : [],
+      };
+    });
+    return;
+  }
+  if (slug === "battler" || slug === "poker" || slug === "mahjong" || slug === "blackjack" || slug === "gostop") {
     updateSave((data) => {
       delete data.blobs[slug];
     });
@@ -159,8 +170,7 @@ export function formatRecord(
   const score = save.scores[slug];
   if (score == null) return "아직 없음";
   if (slug === "mines") return `최고 ${score.toFixed(1)}초`;
-  if (slug === "battler") return `최고 ${score}층`;
-  if (slug === "d20-dungeon") return score >= 12 ? "12층 클리어" : `최고 ${score}층`;
+  if (slug === "battler" || slug === "d20-dungeon") return `최고 ${score}층`;
   if (track === "low") return `최고 ${score}`;
   return `최고 ${Math.floor(score).toLocaleString("ko-KR")}`;
 }

@@ -42,10 +42,10 @@
     "value": 1
   },
   {
-    "id": "rewind_spool",
-    "name": "되감기 스풀",
-    "description": "획득 시 리롤 +2. 이후 3개 층을 넘길 때마다 리롤 +1 충전.",
-    "effectType": "reroll_spool",
+    "id": "focus_spool",
+    "name": "충전 스풀",
+    "description": "획득 시 보정 +2. 이후 3개 층을 오를 때마다 보정 +1 충전.",
+    "effectType": "boost_spool",
     "value": 2
   },
   {

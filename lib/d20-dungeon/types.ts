@@ -1,9 +1,20 @@
 export type StatKey = "STR" | "DEX" | "INT" | "NONE";
 
+export type EndingTone = "HAPPY" | "BAD";
+
+export interface EndingInfo {
+  id: string;
+  title: string;
+  tone: EndingTone;
+  epilogue: string;
+}
+
 export interface ChoiceOutcome {
   hpDelta?: number;
   goldDelta?: number;
+  boostDelta?: number;
   relicDrop?: boolean;
+  ending?: EndingInfo;
   log: string;
 }
 
@@ -21,6 +32,7 @@ export interface DungeonEvent {
   title: string;
   description: string;
   isBoss?: boolean;
+  minFloor?: number;
   choices: [ChoiceOption, ChoiceOption, ChoiceOption];
 }
 
@@ -40,7 +52,6 @@ export interface ClassDef {
   summary: string;
   maxHp: number;
   stats: Record<Exclude<StatKey, "NONE">, number>;
-  rerolls: number;
   boosts: number;
   gold: number;
   startRelics: number;
@@ -55,14 +66,13 @@ export interface RollState {
   statMod: number;
   relicMod: number;
   boostApplied: number;
-  boostCount: number;
+  boostUsed: boolean;
   total: number;
   isCrit: boolean;
   isFumble: boolean;
   success: boolean;
   floorApplied: boolean;
   fumbleGuarded: boolean;
-  rerollUsed: number;
 }
 
 export interface ResolutionRecord {
@@ -74,7 +84,9 @@ export interface ResolutionRecord {
   isFumble: boolean;
   hpDelta: number;
   goldDelta: number;
+  boostDelta: number;
   gainedRelicId?: string;
+  ending?: EndingInfo;
   log: string;
 }
 
@@ -83,30 +95,34 @@ export type DungeonPhase =
   | "rolled"
   | "relic-pick"
   | "resolved"
-  | "victory"
+  | "ending"
   | "gameover";
 
 export interface DungeonRunState {
-  v: 1;
+  v: 2;
   seed: number;
   classId: ClassId;
   floor: number;
-  maxFloor: number;
   hp: number;
   maxHp: number;
   gold: number;
   stats: Record<Exclude<StatKey, "NONE">, number>;
-  rerolls: number;
   boosts: number;
   relics: string[];
-  eventQueue: string[];
+  recentEventIds: string[];
   currentEventId: string;
   phase: DungeonPhase;
   roll: RollState | null;
   pendingRelicChoices: string[];
   lastResult: ResolutionRecord | null;
+  ending: EndingInfo | null;
   history: string[];
-  clearedFloors: number;
   successes: number;
   crits: number;
+}
+
+export interface DungeonBlob {
+  v: 2;
+  run: DungeonRunState | null;
+  endings: string[];
 }

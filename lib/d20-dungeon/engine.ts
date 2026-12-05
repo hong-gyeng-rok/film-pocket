@@ -1,4 +1,4 @@
-/** Data-driven D20 roguelike text dungeon engine (12 floors, portrait-first). */
+/** Endless data-driven D20 roguelike text dungeon engine (no reroll, max 1 boost per roll, multiple endings). */
 
 import { clamp, shuffleWithSeed, stepSeed } from "@/lib/rng";
 import rawEvents from "./data/events.json";
@@ -9,13 +9,14 @@ import type {
   ClassId,
   DungeonEvent,
   DungeonRunState,
+  EndingInfo,
   RelicDef,
   RollState,
   StatKey,
 } from "./types";
 
-export const MAX_FLOOR = 12;
 export const BASE_BOOST = 3;
+export const BOSS_INTERVAL = 12;
 
 export const EVENTS: readonly DungeonEvent[] = rawEvents as DungeonEvent[];
 export const RELICS: readonly RelicDef[] = rawRelics as RelicDef[];
@@ -23,26 +24,40 @@ export const RELICS: readonly RelicDef[] = rawRelics as RelicDef[];
 const EVENT_BY_ID = new Map(EVENTS.map((item) => [item.id, item]));
 const RELIC_BY_ID = new Map(RELICS.map((item) => [item.id, item]));
 
+export const ALL_ENDINGS: readonly EndingInfo[] = (() => {
+  const seen = new Set<string>();
+  const list: EndingInfo[] = [];
+  for (const ev of EVENTS) {
+    for (const choice of ev.choices) {
+      for (const outcome of [choice.onSuccess, choice.onFailure]) {
+        if (outcome.ending && !seen.has(outcome.ending.id)) {
+          seen.add(outcome.ending.id);
+          list.push(outcome.ending);
+        }
+      }
+    }
+  }
+  return list;
+})();
+
 export const CLASSES: readonly ClassDef[] = [
   {
     id: "WARRIOR",
     name: "전사",
     summary: "높은 HP와 STR 우세. 정면 돌파에 강합니다.",
-    maxHp: 30,
+    maxHp: 32,
     stats: { STR: 4, DEX: 1, INT: 0 },
-    rerolls: 2,
-    boosts: 2,
+    boosts: 3,
     gold: 20,
     startRelics: 0,
   },
   {
     id: "ROGUE",
     name: "도적",
-    summary: "DEX 우세 + 리롤·보정 토큰 최다 보유.",
-    maxHp: 24,
+    summary: "DEX 우세 + 보정 토큰 최다 보유.",
+    maxHp: 26,
     stats: { STR: 1, DEX: 4, INT: 1 },
-    rerolls: 4,
-    boosts: 3,
+    boosts: 5,
     gold: 30,
     startRelics: 0,
   },
@@ -50,10 +65,9 @@ export const CLASSES: readonly ClassDef[] = [
     id: "MAGE",
     name: "마법사",
     summary: "INT 우세 + 시작 유물 1개 보유.",
-    maxHp: 22,
+    maxHp: 24,
     stats: { STR: 0, DEX: 1, INT: 4 },
-    rerolls: 2,
-    boosts: 2,
+    boosts: 3,
     gold: 25,
     startRelics: 1,
   },
@@ -83,6 +97,13 @@ export function getBoostPower(state: DungeonRunState): number {
     if (relic.effectType === "boost_power") bonus += relic.value ?? 2;
   }
   return BASE_BOOST + bonus;
+}
+
+/** Gentle endless DC escalation after Floor 12 (+1 every 6 floors, capped at +4). */
+export function getEffectiveDc(floor: number, choice: ChoiceOption): number {
+  if (choice.stat === "NONE") return 0;
+  const depthBonus = floor <= 12 ? 0 : Math.min(4, Math.floor((floor - 7) / 6));
+  return choice.dc + depthBonus;
 }
 
 export function getCheckModifiers(state: DungeonRunState, stat: StatKey, dc: number) {
@@ -122,10 +143,10 @@ function evaluateDie(
   choice: ChoiceOption,
   rawDie: number,
   boostApplied: number,
-  boostCount: number,
-  rerollUsed: number,
+  boostUsed: boolean,
 ): RollState {
-  const mods = getCheckModifiers(state, choice.stat, choice.dc);
+  const dc = getEffectiveDc(state.floor, choice);
+  const mods = getCheckModifiers(state, choice.stat, dc);
   let effectiveDie = rawDie;
   let floorApplied = false;
   let fumbleGuarded = false;
@@ -142,34 +163,34 @@ function evaluateDie(
   const isCrit = rawDie >= mods.critMin;
   const isFumble = effectiveDie === 1;
   const total = effectiveDie + mods.statMod + mods.relicMod + boostApplied;
-  const success = isCrit ? true : isFumble ? false : total >= choice.dc;
+  const success = isCrit ? true : isFumble ? false : total >= dc;
 
   return {
     choiceId: choice.id,
     stat: choice.stat,
-    dc: choice.dc,
+    dc,
     rawDie,
     effectiveDie,
     statMod: mods.statMod,
     relicMod: mods.relicMod,
     boostApplied,
-    boostCount,
+    boostUsed,
     total,
     isCrit,
     isFumble,
     success,
     floorApplied,
     fumbleGuarded,
-    rerollUsed,
   };
 }
 
-/** Exact success probability (0..100) across 1d20 given current stats & active relics. */
-export function estimateSuccessChance(state: DungeonRunState, choice: ChoiceOption): number {
+/** Exact success probability (0..100) across 1d20 given current stats, floor DC, and active relics. */
+export function estimateSuccessChance(state: DungeonRunState, choice: ChoiceOption, withBoost = false): number {
   if (choice.stat === "NONE") return 100;
+  const boost = withBoost ? getBoostPower(state) : 0;
   let wins = 0;
   for (let face = 1; face <= 20; face += 1) {
-    if (evaluateDie(state, choice, face, 0, 0, 0).success) wins += 1;
+    if (evaluateDie(state, choice, face, boost, withBoost).success) wins += 1;
   }
   return Math.round((wins / 20) * 100);
 }
@@ -189,45 +210,57 @@ function applyRelicAcquire(state: DungeonRunState, relicId: string) {
     const gain = relic.value ?? 6;
     state.maxHp += gain;
     state.hp = Math.min(state.maxHp, state.hp + gain);
-  } else if (relic.effectType === "reroll_spool") {
-    state.rerolls += relic.value ?? 2;
+  } else if (relic.effectType === "boost_spool") {
+    state.boosts += relic.value ?? 2;
   }
+}
+
+function drawNextEvent(floor: number, recentEventIds: string[], seed: number) {
+  const bosses = EVENTS.filter((ev) => ev.isBoss);
+  if (floor > 0 && floor % BOSS_INTERVAL === 0 && bosses.length > 0) {
+    const rolled = stepSeed(seed);
+    const boss = bosses[Math.floor(rolled.value * bosses.length)];
+    return { eventId: boss.id, seed: rolled.seed };
+  }
+
+  const eligible = EVENTS.filter((ev) => !ev.isBoss && (ev.minFloor ?? 1) <= floor);
+  const recentSet = new Set(recentEventIds.slice(0, 6));
+  let pool = eligible.filter((ev) => !recentSet.has(ev.id));
+  if (pool.length === 0) {
+    const lastId = recentEventIds[0];
+    pool = eligible.filter((ev) => ev.id !== lastId);
+  }
+  if (pool.length === 0) pool = eligible;
+
+  const rolled = stepSeed(seed);
+  const picked = pool[Math.floor(rolled.value * pool.length)] ?? EVENTS[0];
+  return { eventId: picked.id, seed: rolled.seed };
 }
 
 export function createRun(classId: ClassId, seed: number): DungeonRunState {
   const cls = getClassDef(classId);
-  const regular = EVENTS.filter((ev) => !ev.isBoss);
-  const bosses = EVENTS.filter((ev) => ev.isBoss);
-  const shuffledEvents = shuffleWithSeed(regular, seed >>> 0);
-  let cursor = shuffledEvents.seed;
-
-  const boss = bosses[0] ?? regular[regular.length - 1];
-  const eventQueue = [
-    ...shuffledEvents.items.slice(0, MAX_FLOOR - 1).map((ev) => ev.id),
-    boss.id,
-  ];
+  const first = drawNextEvent(1, [], seed >>> 0);
+  let cursor = first.seed;
 
   const state: DungeonRunState = {
-    v: 1,
+    v: 2,
     seed: cursor,
     classId: cls.id,
     floor: 1,
-    maxFloor: MAX_FLOOR,
     hp: cls.maxHp,
     maxHp: cls.maxHp,
     gold: cls.gold,
     stats: { ...cls.stats },
-    rerolls: cls.rerolls,
     boosts: cls.boosts,
     relics: [],
-    eventQueue,
-    currentEventId: eventQueue[0],
+    recentEventIds: [first.eventId],
+    currentEventId: first.eventId,
     phase: "encounter",
     roll: null,
     pendingRelicChoices: [],
     lastResult: null,
-    history: [`${cls.name}(으)로 12층 던전에 입장했습니다.`],
-    clearedFloors: 0,
+    ending: null,
+    history: [`${cls.name}(으)로 끝없는 던전에 입장했습니다.`],
     successes: 0,
     crits: 0,
   };
@@ -263,38 +296,24 @@ export function chooseOption(state: DungeonRunState, choiceId: string, preBoost 
   }
 
   let boostApplied = 0;
-  let boostCount = 0;
+  let boostUsed = false;
   if (preBoost && next.boosts > 0) {
     next.boosts -= 1;
     boostApplied = getBoostPower(next);
-    boostCount = 1;
+    boostUsed = true;
   }
 
   const rolled = rollD20(next.seed);
   next.seed = rolled.seed;
-  next.roll = evaluateDie(next, choice, rolled.die, boostApplied, boostCount, 0);
+  next.roll = evaluateDie(next, choice, rolled.die, boostApplied, boostUsed);
   next.phase = "rolled";
   return next;
 }
 
-export function rerollCheck(state: DungeonRunState): DungeonRunState {
-  if (state.phase !== "rolled" || !state.roll || state.rerolls <= 0) return state;
-  const event = getEvent(state.currentEventId);
-  const choice = event.choices.find((item) => item.id === state.roll?.choiceId);
-  if (!choice) return state;
-
-  const next = structuredClone(state);
-  next.rerolls -= 1;
-  const rolled = rollD20(next.seed);
-  next.seed = rolled.seed;
-  const prev = next.roll!;
-  next.roll = evaluateDie(next, choice, rolled.die, prev.boostApplied, prev.boostCount, prev.rerollUsed + 1);
-  return next;
-}
-
+/** Apply boost at most ONCE per dice roll. */
 export function applyBoost(state: DungeonRunState): DungeonRunState {
   if (state.phase !== "rolled" || !state.roll || state.boosts <= 0) return state;
-  if (state.roll.isFumble) return state;
+  if (state.roll.boostUsed || state.roll.isFumble) return state;
   const event = getEvent(state.currentEventId);
   const choice = event.choices.find((item) => item.id === state.roll?.choiceId);
   if (!choice) return state;
@@ -303,14 +322,7 @@ export function applyBoost(state: DungeonRunState): DungeonRunState {
   next.boosts -= 1;
   const power = getBoostPower(next);
   const prev = next.roll!;
-  next.roll = evaluateDie(
-    next,
-    choice,
-    prev.rawDie,
-    prev.boostApplied + power,
-    prev.boostCount + 1,
-    prev.rerollUsed,
-  );
+  next.roll = evaluateDie(next, choice, prev.rawDie, prev.boostApplied + power, true);
   return next;
 }
 
@@ -337,6 +349,7 @@ function finalizeOutcome(
   const outcome = success ? choice.onSuccess : choice.onFailure;
   let hpDelta = outcome.hpDelta ?? 0;
   let goldDelta = outcome.goldDelta ?? 0;
+  let boostDelta = outcome.boostDelta ?? 0;
   const notes: string[] = [];
 
   if (success && choice.stat !== "NONE") {
@@ -345,7 +358,8 @@ function finalizeOutcome(
       state.crits += 1;
       hpDelta += 2;
       goldDelta += 10;
-      notes.push("대성공 보너스 HP +2 · +10G");
+      boostDelta += 1;
+      notes.push("대성공 보너스 HP +2 · +10G · 보정 +1");
     }
     for (const relic of ownedRelics(state)) {
       if (relic.effectType === "heal_on_success") {
@@ -355,9 +369,9 @@ function finalizeOutcome(
       }
     }
   } else if (!success && choice.stat !== "NONE") {
-    if (isFumble) {
-      hpDelta -= 2;
-      notes.push("대실패 추가 피해 HP -2");
+    if (isFumble && !outcome.ending) {
+      hpDelta -= 1;
+      notes.push("대실패 추가 피해 HP -1");
     }
     if (hpDelta < 0) {
       let reduce = 0;
@@ -378,6 +392,10 @@ function finalizeOutcome(
   state.gold = Math.max(0, state.gold + goldDelta);
   const actualGoldDelta = state.gold - prevGold;
 
+  const prevBoosts = state.boosts;
+  state.boosts = Math.max(0, state.boosts + boostDelta);
+  const actualBoostDelta = state.boosts - prevBoosts;
+
   const fullLog = notes.length > 0 ? `${outcome.log} (${notes.join(", ")})` : outcome.log;
   state.lastResult = {
     floor: state.floor,
@@ -388,6 +406,8 @@ function finalizeOutcome(
     isFumble,
     hpDelta: actualHpDelta,
     goldDelta: actualGoldDelta,
+    boostDelta: actualBoostDelta,
+    ending: outcome.ending,
     log: fullLog,
   };
   state.history = [`${state.floor}F ${event.title}: ${fullLog}`, ...state.history].slice(0, 8);
@@ -397,9 +417,9 @@ function finalizeOutcome(
     return state;
   }
 
-  if (event.isBoss && success) {
-    state.clearedFloors = state.maxFloor;
-    state.phase = "victory";
+  if (outcome.ending) {
+    state.ending = outcome.ending;
+    state.phase = "ending";
     return state;
   }
 
@@ -435,31 +455,26 @@ export function pickRelic(state: DungeonRunState, relicId: string): DungeonRunSt
 export function nextFloor(state: DungeonRunState): DungeonRunState {
   if (state.phase !== "resolved") return state;
   const next = structuredClone(state);
-  const currentEvent = getEvent(next.currentEventId);
-
-  // If the player failed on the 12F boss but survived, let them clash with the boss again
-  if (currentEvent.isBoss && next.lastResult && !next.lastResult.success) {
-    next.phase = "encounter";
-    next.roll = null;
-    return next;
-  }
-
-  next.clearedFloors = Math.max(next.clearedFloors, next.floor);
-  if (next.floor >= next.maxFloor) {
-    next.phase = "victory";
-    return next;
-  }
 
   next.floor += 1;
-  next.currentEventId = next.eventQueue[next.floor - 1] ?? next.eventQueue[next.eventQueue.length - 1];
+  const drawn = drawNextEvent(next.floor, next.recentEventIds, next.seed);
+  next.seed = drawn.seed;
+  next.currentEventId = drawn.eventId;
+  next.recentEventIds = [drawn.eventId, ...next.recentEventIds].slice(0, 8);
   next.roll = null;
   next.phase = "encounter";
 
-  // 되감기 스풀: 3개 층마다 리롤 +1 충전
-  const hasSpool = ownedRelics(next).some((relic) => relic.effectType === "reroll_spool");
+  // 4개 층마다 기본 집중 회복: 보정 +1
+  if ((next.floor - 1) % 4 === 0) {
+    next.boosts += 1;
+    next.history = [`${next.floor}F 진입 · 집중 회복 (보정 +1)`, ...next.history].slice(0, 8);
+  }
+
+  // 충전 스풀 유물: 3개 층마다 추가 보정 +1
+  const hasSpool = ownedRelics(next).some((relic) => relic.effectType === "boost_spool");
   if (hasSpool && (next.floor - 1) % 3 === 0) {
-    next.rerolls += 1;
-    next.history = [`되감기 스풀 작동 · 리롤 +1`, ...next.history].slice(0, 8);
+    next.boosts += 1;
+    next.history = [`충전 스풀 작동 · 보정 +1`, ...next.history].slice(0, 8);
   }
 
   return next;
