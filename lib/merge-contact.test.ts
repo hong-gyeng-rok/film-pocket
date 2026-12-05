@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addBody, createWorld, findMergePair, stepPhysics, type PhysicsWorld } from "./merge-physics";
+import { addBody, createWorld, findMergePair, resizeWorld, stepPhysics, type PhysicsWorld } from "./merge-physics";
 
 const MAX_LEVEL = 10;
 
@@ -88,4 +88,14 @@ test("a clear gap is not a contact", () => {
   left.age = 1;
   right.age = 1;
   assert.equal(findMergePair(world.bodies, MAX_LEVEL), null);
+});
+
+test("resizing viewport height keeps resting fruits anchored to the floor", () => {
+  const world = createWorld(390, 700);
+  const fruit = addBody(world, { x: 180, y: 700 - 14 - 20, r: 20, level: 1 });
+  const distBefore = world.floor - fruit.y;
+  resizeWorld(world, 390, 620);
+  assert.equal(world.floor - fruit.y, distBefore);
+  resizeWorld(world, 390, 700);
+  assert.equal(world.floor - fruit.y, distBefore);
 });

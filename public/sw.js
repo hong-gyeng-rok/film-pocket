@@ -1,7 +1,7 @@
 /* Film Pocket service worker.
    Routes are discovered from the home document. Chunk URLs are parsed from
    each response so the cache never hardcodes a build-specific file list. */
-const VERSION = "film-pocket-v19";
+const VERSION = "film-pocket-v20";
 
 const ROUTES = ["/games/survivor", "/games/twinstick", "/games/quest", "/games/scoundrel", "/games/word", "/games/sudoku", "/games/nonogram", "/games/d20-dungeon"];
 

@@ -111,7 +111,7 @@ export function MergeGame({ paused, onScore, onRestart }: GameProps) {
     dropped: 0,
   });
 
-  const canvasRef = useGameCanvas(paused, ({ ctx, w, h, dt, running, input }) => {
+  const canvasRef = useGameCanvas(paused || ui.chart, ({ ctx, w, h, dt, running, input }) => {
     let run = runRef.current;
     if (!run || !run.world) {
       run = {
@@ -295,28 +295,35 @@ export function MergeGame({ paused, onScore, onRestart }: GameProps) {
     <div className="play-frame">
       <div className="play-board" data-play>
         <canvas ref={canvasRef} className="game-canvas" role="application" aria-label="과일합체. 끌어 조준하고 손을 떼면 떨어집니다" />
-      </div>
-      {ui.chart ? (
-        <div className="play-chart">
-          <div className="panel p-4">
-            <h2 className="text-xl font-black">재료 진화</h2>
-            <p className="mt-1 text-sm text-dim">같은 재료가 만나면 다음 단계가 됩니다. 마지막은 술독.</p>
-            <ol className="mt-3 flex flex-col gap-2">
-              {TIERS.map((tier, index) => (
-                <li key={tier.name} className="flex items-center gap-3">
-                  <span className="grid h-12 w-12 place-items-center border-4 border-accent bg-panel">
-                    <PixelIcon rows={MERGE[index]} scale={2} />
-                  </span>
-                  <span className="font-bold">{tier.name}</span>
-                </li>
-              ))}
-            </ol>
-            <button type="button" className="film-btn mt-4 w-full" onClick={() => setUi((current) => ({ ...current, chart: false }))}>
-              닫기
-            </button>
+        {ui.chart ? (
+          <div
+            className="play-chart"
+            role="dialog"
+            aria-label="재료 진화 도감"
+            onClick={() => setUi((current) => ({ ...current, chart: false }))}
+          >
+            <div className="panel w-full max-w-[340px] max-h-full overflow-auto p-3" onClick={(event) => event.stopPropagation()}>
+              <h2 className="text-lg font-black">재료 진화</h2>
+              <p className="mt-0.5 text-xs text-dim">같은 재료가 만나면 다음 단계가 됩니다. 마지막은 술독.</p>
+              <ol className="mt-2.5 grid grid-cols-2 gap-1.5">
+                {TIERS.map((tier, index) => (
+                  <li key={tier.name} className="flex items-center gap-2 border-2 border-accent bg-panel p-1">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center bg-film">
+                      <PixelIcon rows={MERGE[index]} scale={1} />
+                    </span>
+                    <span className="truncate text-xs font-bold">
+                      {index + 1}. {tier.name}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <button type="button" className="film-btn mt-3 w-full" onClick={() => setUi((current) => ({ ...current, chart: false }))}>
+                닫기
+              </button>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       <PlayControlSlot>
         <div className="grid grid-cols-3 gap-2">
           <button type="button" className="film-btn ghost" onClick={() => setUi((current) => ({ ...current, chart: !current.chart }))}>

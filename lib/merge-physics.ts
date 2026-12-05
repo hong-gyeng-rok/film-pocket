@@ -42,9 +42,22 @@ export function createWorld(width: number, height: number): PhysicsWorld {
 }
 
 export function resizeWorld(world: PhysicsWorld, width: number, height: number) {
+  const prevFloor = world.floor;
+  const prevRight = world.right;
   world.left = 12;
   world.right = Math.max(world.left + 40, width - 12);
   world.floor = height - 14;
+  const deltaFloor = world.floor - prevFloor;
+  if (Math.abs(deltaFloor) > 0.5 || Math.abs(world.right - prevRight) > 0.5) {
+    for (const body of world.bodies) {
+      if (body.dead) continue;
+      body.y = Math.min(world.floor - body.r, Math.max(body.r, body.y + deltaFloor));
+      body.py = body.y;
+      body.x = Math.min(world.right - body.r, Math.max(world.left + body.r, body.x));
+      body.px = body.x;
+      wake(body);
+    }
+  }
 }
 
 export function addBody(

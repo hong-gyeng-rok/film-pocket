@@ -296,11 +296,13 @@ a {
 }
 
 .play-chart {
-  max-height: 42%;
-  flex: none;
-  overflow: auto;
-  border-top: 3px solid var(--dmg-ink);
-  padding: 8px 10px;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: color-mix(in srgb, var(--dmg-ink) 55%, transparent);
 }
 
 .play-controls {
