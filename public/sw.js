@@ -1,7 +1,7 @@
 /* Film Pocket service worker.
    Routes are discovered from the home document. Chunk URLs are parsed from
    each response so the cache never hardcodes a build-specific file list. */
-const VERSION = "film-pocket-v14";
+const VERSION = "film-pocket-v15";
 
 const ROUTES = ["/games/survivor", "/games/twinstick", "/games/quest", "/games/scoundrel", "/games/word", "/games/sudoku", "/games/nonogram"];
 
@@ -15,6 +15,18 @@ const EXTRA = [
   "/fonts/Galmuri11.woff2",
   "/fonts/Galmuri11-Bold.woff2",
 ];
+
+const NAV_REVALIDATE_MS = 60_000;
+const lastRevalidated = new Map();
+
+function isStaticAsset(pathname) {
+  return (
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/fonts/") ||
+    pathname.startsWith("/icons/") ||
+    pathname === "/favicon.ico"
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(precache().then(() => self.skipWaiting()));
@@ -44,55 +56,53 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js") return;
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstNavigation(request, url));
+    event.respondWith(cacheFirstNavigation(event, request, url));
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static")) {
-    event.respondWith(cacheFirst(request));
+  if (isStaticAsset(url.pathname)) {
+    event.respondWith(cacheFirst(event, request));
     return;
   }
 
-  event.respondWith(staleWhileRevalidate(request));
+  event.respondWith(staleWhileRevalidate(event, request));
 });
+
+async function runBatch(items, concurrency, worker) {
+  let index = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (index < items.length) {
+      const current = items[index++];
+      if (current !== undefined) await worker(current);
+    }
+  });
+  await Promise.all(runners);
+}
 
 async function precache() {
   const cache = await caches.open(VERSION);
   const routes = new Set(["/", ...ROUTES]);
   const assets = new Set(EXTRA);
 
-  const home = await putUrl(cache, "/");
+  const home = await putUrl(cache, "/", true);
   harvest(home, routes, assets);
 
   const seen = new Set(["/"]);
-  const pending = [...routes].filter((route) => route !== "/");
-  while (pending.length) {
-    const route = pending.shift();
-    if (!route || seen.has(route)) continue;
-    seen.add(route);
-    try {
-      const html = await putUrl(cache, route);
-      const size = routes.size;
-      harvest(html, routes, assets);
-      if (routes.size !== size) {
-        for (const next of routes) {
-          if (!seen.has(next)) pending.push(next);
-        }
+  while (true) {
+    const batch = [...routes].filter((route) => !seen.has(route));
+    if (!batch.length) break;
+    for (const route of batch) seen.add(route);
+    await runBatch(batch, 6, async (route) => {
+      try {
+        const html = await putUrl(cache, route, true);
+        harvest(html, routes, assets);
+      } catch {
+        /* keep installing the routes that did respond */
       }
-    } catch {
-      /* keep installing the routes that did respond */
-    }
+    });
   }
 
-  await Promise.all(
-    [...assets].map(async (asset) => {
-      try {
-        await putUrl(cache, asset);
-      } catch {
-        /* optional icon or font */
-      }
-    }),
-  );
+  await cacheMissingAssets(cache, [...assets]);
 }
 
 function harvest(html, routes, assets) {
@@ -124,19 +134,25 @@ function remember(raw, routes, assets) {
   else if (path !== "/") assets.add(path);
 }
 
-async function putUrl(cache, url) {
+async function putUrl(cache, url, forceReload = false) {
   const response = await fetch(url, {
-    cache: "reload",
+    cache: forceReload ? "reload" : "default",
     redirect: "follow",
     headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" },
   });
   if (!response.ok) return "";
+  return storeResponse(cache, url, response, true);
+}
+
+async function storeResponse(cache, key, response, returnText = false) {
+  if (!response || !response.ok) return "";
   const buffer = await response.arrayBuffer();
   const headers = new Headers(response.headers);
   headers.delete("content-encoding");
   headers.delete("content-length");
   headers.delete("vary");
-  await cache.put(url, new Response(buffer, { status: response.status, statusText: response.statusText, headers }));
+  await cache.put(key, new Response(buffer, { status: response.status, statusText: response.statusText, headers }));
+  if (!returnText) return "";
   const type = headers.get("content-type") || "";
   if (type.includes("text/html") || type.includes("javascript") || type.includes("css")) {
     return new TextDecoder().decode(buffer);
@@ -144,63 +160,106 @@ async function putUrl(cache, url) {
   return "";
 }
 
-async function storeResponse(cache, key, response) {
-  if (!response || !response.ok) return;
-  const buffer = await response.clone().arrayBuffer();
-  const headers = new Headers(response.headers);
-  headers.delete("content-encoding");
-  headers.delete("content-length");
-  headers.delete("vary");
-  await cache.put(key, new Response(buffer, { status: response.status, statusText: response.statusText, headers }));
+async function storeNavigationAndAssets(cache, pathname, response) {
+  const html = await storeResponse(cache, pathname, response, true);
+  if (!html) return;
+  const routes = new Set();
+  const assets = new Set();
+  harvest(html, routes, assets);
+  await cacheMissingAssets(cache, [...assets]);
 }
 
-async function networkFirstNavigation(request, url) {
-  const cache = await caches.open(VERSION);
+async function revalidateNavigation(cache, pathname, prevEtag) {
   try {
-    const response = await fetch(request);
-    if (response.ok) await storeResponse(cache, url.pathname, response.clone());
-    return response;
+    const headers = new Headers({
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    });
+    if (prevEtag) headers.set("If-None-Match", prevEtag);
+
+    const response = await fetch(pathname, { headers, redirect: "follow" });
+    if (response.status === 304 || !response.ok) return;
+
+    const nextEtag = response.headers.get("etag");
+    if (prevEtag && nextEtag && prevEtag === nextEtag) return;
+
+    await storeNavigationAndAssets(cache, pathname, response);
   } catch {
-    return (await cache.match(url.pathname)) || (await cache.match("/")) || offlinePage();
+    /* offline or transient error — keep serving the cached page */
   }
 }
 
-async function cacheFirst(request) {
+async function cacheFirstNavigation(event, request, url) {
+  const cache = await caches.open(VERSION);
+  const hit = await cache.match(url.pathname);
+  if (hit) {
+    const now = Date.now();
+    const prev = lastRevalidated.get(url.pathname) || 0;
+    if (now - prev >= NAV_REVALIDATE_MS) {
+      lastRevalidated.set(url.pathname, now);
+      const prevEtag = hit.headers.get("etag");
+      event.waitUntil(revalidateNavigation(cache, url.pathname, prevEtag));
+    }
+    return hit;
+  }
+
+  try {
+    const response = await fetch(request);
+    if (response.ok) event.waitUntil(storeNavigationAndAssets(cache, url.pathname, response.clone()));
+    return response;
+  } catch {
+    return (await cache.match("/")) || offlinePage();
+  }
+}
+
+async function cacheFirst(event, request) {
   const cache = await caches.open(VERSION);
   const hit = await cache.match(request);
   if (hit) return hit;
   const response = await fetch(request);
-  if (response.ok) await storeResponse(cache, request, response.clone());
+  if (response.ok) event.waitUntil(storeResponse(cache, request, response.clone()));
   return response;
 }
 
-async function staleWhileRevalidate(request) {
+async function staleWhileRevalidate(event, request) {
   const cache = await caches.open(VERSION);
   const hit = await cache.match(request);
-  const network = fetch(request)
+  const prevEtag = hit?.headers.get("etag") ?? null;
+  const update = fetch(request)
     .then(async (response) => {
-      if (response.ok) await storeResponse(cache, request, response.clone());
+      if (!response.ok) return response;
+      const nextEtag = response.headers.get("etag");
+      if (!prevEtag || !nextEtag || prevEtag !== nextEtag) {
+        await storeResponse(cache, request, response.clone());
+      }
       return response;
     })
-    .catch(() => hit || offlinePage());
-  if (hit) return hit;
-  return network;
+    .catch(() => offlinePage());
+  if (hit) {
+    event.waitUntil(update);
+    return hit;
+  }
+  return update;
+}
+
+async function cacheMissingAssets(cache, urls) {
+  const unique = [...new Set(urls)];
+  await runBatch(unique, 6, async (raw) => {
+    try {
+      const abs = new URL(raw, self.location.origin);
+      if (abs.origin !== self.location.origin || abs.pathname === "/sw.js") return;
+      const key = abs.pathname + abs.search;
+      if (await cache.match(key)) return;
+      const response = await fetch(abs.href, { redirect: "follow" });
+      if (response.ok) await storeResponse(cache, key, response);
+    } catch {
+      /* ignore a single asset */
+    }
+  });
 }
 
 async function cacheUrlList(urls) {
   const cache = await caches.open(VERSION);
-  await Promise.all(
-    urls.map(async (raw) => {
-      try {
-        const abs = new URL(raw, self.location.origin);
-        if (abs.origin !== self.location.origin || abs.pathname === "/sw.js") return;
-        const response = await fetch(abs.href, { cache: "reload" });
-        if (response.ok) await storeResponse(cache, abs.pathname + abs.search, response);
-      } catch {
-        /* ignore a single asset */
-      }
-    }),
-  );
+  await cacheMissingAssets(cache, urls);
 }
 
 function offlinePage() {
