@@ -87,12 +87,12 @@ export interface ResolutionRecord {
   boostDelta: number;
   gainedRelicId?: string;
   ending?: EndingInfo;
+  roll?: RollState | null;
   log: string;
 }
 
 export type DungeonPhase =
   | "encounter"
-  | "rolled"
   | "relic-pick"
   | "resolved"
   | "ending"

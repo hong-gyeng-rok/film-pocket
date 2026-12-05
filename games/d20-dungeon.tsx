@@ -5,11 +5,9 @@ import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
 import {
   ALL_ENDINGS,
-  applyBoost,
   canAffordChoice,
   chooseOption,
   CLASSES,
-  confirmRoll,
   createRun,
   estimateSuccessChance,
   getBoostPower,
@@ -22,7 +20,7 @@ import {
   ownedRelics,
   pickRelic,
 } from "@/lib/d20-dungeon/engine";
-import type { ClassId, DungeonBlob, DungeonRunState, StatKey } from "@/lib/d20-dungeon/types";
+import type { ClassId, DungeonBlob, DungeonRunState, RollState, StatKey } from "@/lib/d20-dungeon/types";
 import { nowMs } from "@/lib/rng";
 import { writeBlob } from "@/lib/storage";
 import { useLatest } from "@/lib/use-latest";
@@ -30,11 +28,10 @@ import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
 
 const RULES = [
-  "전사·도적·마법사 중 하나를 골라 죽거나 엔딩(해피·배드)에 도달할 때까지 끝없이 내려가는 D20 던전입니다.",
-  "리롤은 불가능합니다. 각 주사위 굴림마다 보정(+3) 토큰을 최대 1회만(굴림 전 또는 직후) 적용할 수 있습니다.",
+  "전사·도적·마법사 중 하나를 골라 쓰러지거나 결말에 도달할 때까지 끝없이 내려가는 D20 던전입니다.",
+  "리롤은 없습니다. 보정 토큰을 보유 중일 때 실패 직전이라면 굴림당 최대 1회 자동으로 보정(+3)이 발동해 판정을 뒤집습니다.",
   "자연 20은 대성공(무조건 성공 + HP/골드/보정 +1), 자연 1은 대실패(추가 피해 HP -1, 보정 불가)입니다.",
-  "4개 층마다 보정 +1이 자동 회복되며, 유물과 선택지를 통해 HP·골드·보정을 빌드할 수 있습니다.",
-  "6층 이후 곳곳에서 해피·배드 엔딩 분기가 등장하며, 엔딩을 거부하고 13층 이상 무한 심연으로 계속 내려갈 수도 있습니다.",
+  "4개 층마다 보정 +1이 자동 회복되며, 유물과 선택지를 통해 확률과 리스크를 빌드할 수 있습니다.",
 ];
 
 const STAT_LABEL: Record<StatKey, string> = {
@@ -53,18 +50,65 @@ function readDungeonBlob(value: unknown): DungeonBlob {
   const endings = Array.isArray(candidate.endings)
     ? candidate.endings.filter((id): id is string => typeof id === "string")
     : [];
-  const run =
+  let run =
     candidate.run &&
     typeof candidate.run === "object" &&
     candidate.run.v === 2 &&
     typeof candidate.run.currentEventId === "string"
       ? candidate.run
       : null;
+  if (run && (run.phase as string) === "rolled") {
+    run = { ...run, phase: "encounter", roll: null };
+  }
   return { v: 2, run, endings };
 }
 
 function fmtSigned(n: number) {
   return n >= 0 ? `+${n}` : `${n}`;
+}
+
+function RollSummary({ roll }: { roll: RollState }) {
+  return (
+    <div className="mb-3 flex items-center gap-3 border-2 border-accent p-2" data-testid="roll-summary">
+      <div className="d20-die" data-testid="d20-die">
+        <small>D20</small>
+        <strong>{roll.effectiveDie}</strong>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-black text-ember">
+          {STAT_LABEL[roll.stat]} DC {roll.dc} ·{" "}
+          {roll.isCrit
+            ? `대성공! (NAT ${roll.rawDie})`
+            : roll.isFumble
+              ? "대실패 (NAT 1)"
+              : roll.success
+                ? `성공 (합계 ${roll.total})`
+                : `실패 (합계 ${roll.total})`}
+        </p>
+        <p className="mt-1 text-[11px] font-bold text-dim">
+          눈금 {roll.effectiveDie} {fmtSigned(roll.statMod)}(스탯)
+          {roll.relicMod !== 0 ? ` ${fmtSigned(roll.relicMod)}(유물)` : ""}
+          {roll.boostApplied > 0 ? ` +${roll.boostApplied}(자동보정)` : ""}
+          {" = "}
+          <b>{roll.total}</b>
+        </p>
+        {roll.boostUsed ? (
+          <p className="mt-0.5 text-[11px] font-black text-ember">
+            자동 보정 +{roll.boostApplied} 발동으로 판정 성공!
+          </p>
+        ) : null}
+        {roll.floorApplied ? (
+          <p className="mt-0.5 text-[11px] font-bold text-ember">
+            유물 보정: 눈금 {roll.rawDie} → {roll.effectiveDie}
+          </p>
+        ) : roll.fumbleGuarded ? (
+          <p className="mt-0.5 text-[11px] font-bold text-ember">
+            네잎 필름 발동: 자연 1 → 2 (대실패 방어)
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 export function D20DungeonGame({ paused, onScore }: GameProps) {
@@ -73,7 +117,6 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
   const run = blob.run;
   const [showRelics, setShowRelics] = useState(false);
   const [showEndings, setShowEndings] = useState(false);
-  const [preBoost, setPreBoost] = useState(false);
   const scoreRef = useLatest(onScore);
 
   useEffect(() => {
@@ -125,7 +168,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
             <p className="text-xs font-bold tracking-[0.16em] text-ember">ENDLESS D20 DUNGEON</p>
             <h2 className="mt-1 text-2xl font-black">직업을 고르세요</h2>
             <p className="mt-1 text-xs leading-5 text-dim">
-              리롤 없이, 매 굴림 1회 보정으로 끝없는 던전과 6종의 엔딩을 탐색하세요.
+              리롤 없이 자동 보정과 유물로 끝없는 던전을 탐색하세요.
             </p>
           </div>
           <button
@@ -149,7 +192,6 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
               data-testid={`class-${cls.id}`}
               disabled={paused}
               onClick={() => {
-                setPreBoost(false);
                 setShowRelics(false);
                 setShowEndings(false);
                 commitRun(createRun(cls.id, nowMs() >>> 0), "tap");
@@ -164,7 +206,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                 <span className="d20-pill">STR +{cls.stats.STR}</span>
                 <span className="d20-pill">DEX +{cls.stats.DEX}</span>
                 <span className="d20-pill">INT +{cls.stats.INT}</span>
-                <span className="d20-pill">보정 {cls.boosts}</span>
+                <span className="d20-pill">자동보정 {cls.boosts}</span>
                 {cls.startRelics > 0 ? <span className="d20-pill">유물 +{cls.startRelics}</span> : null}
               </div>
             </button>
@@ -181,7 +223,6 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
   const relics = ownedRelics(run);
   const boostPower = getBoostPower(run);
   const hpPct = Math.max(0, Math.min(100, Math.round((run.hp / Math.max(1, run.maxHp)) * 100)));
-  const usePreBoost = preBoost && run.boosts > 0;
 
   return (
     <div className="scroll-pad">
@@ -230,7 +271,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
             STR {fmtSigned(run.stats.STR)} · DEX {fmtSigned(run.stats.DEX)} · INT {fmtSigned(run.stats.INT)}
           </span>
           <span className="text-ember">
-            보정(+{boostPower}) {run.boosts} · 굴림당 1회
+            자동보정(+{boostPower}) {run.boosts}
           </span>
         </div>
       </section>
@@ -266,27 +307,13 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
             <p className="mt-2 text-sm leading-6">{event.description}</p>
           </article>
 
-          {run.boosts > 0 ? (
-            <button
-              type="button"
-              className={usePreBoost ? "film-btn min-h-[38px] text-xs" : "film-btn ghost min-h-[38px] text-xs"}
-              aria-pressed={usePreBoost}
-              disabled={paused}
-              onClick={() => setPreBoost((v) => !v)}
-            >
-              {usePreBoost
-                ? `이번 굴림에 보정 +${boostPower} 예약됨 (1회 한정 · 탭해 해제)`
-                : `굴림 전 보정 +${boostPower} 미리 걸기 (남은 ${run.boosts})`}
-            </button>
-          ) : null}
-
           <div className="flex flex-col gap-2">
             {event.choices.map((choice) => {
               const affordable = canAffordChoice(run, choice);
               const dc = getEffectiveDc(run.floor, choice);
               const mods = getCheckModifiers(run, choice.stat, dc);
-              const totalMod = mods.totalMod + (usePreBoost ? boostPower : 0);
-              const chance = estimateSuccessChance(run, choice, usePreBoost);
+              const baseChance = estimateSuccessChance(run, choice, false);
+              const boostedChance = run.boosts > 0 ? estimateSuccessChance(run, choice, true) : baseChance;
               const isCheck = choice.stat !== "NONE";
               const cost =
                 !isCheck && (choice.onSuccess.goldDelta ?? 0) < 0
@@ -301,13 +328,13 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                   data-testid="d20-choice"
                   disabled={paused || !affordable}
                   onClick={() => {
-                    const next = chooseOption(run, choice.id, usePreBoost);
-                    setPreBoost(false);
+                    const next = chooseOption(run, choice.id);
                     if (next.phase === "gameover") commitRun(next, "fail");
                     else if (next.phase === "ending") {
                       commitRun(next, next.ending?.tone === "HAPPY" ? "win" : "fail");
-                    } else if (next.phase === "relic-pick") commitRun(next, "score");
-                    else commitRun(next, "tap");
+                    } else if (next.phase === "relic-pick" || next.lastResult?.success) {
+                      commitRun(next, "score");
+                    } else commitRun(next, "fail");
                   }}
                 >
                   <span className="text-left text-sm font-black leading-snug">{choice.label}</span>
@@ -318,7 +345,8 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
                           {STAT_LABEL[choice.stat]} DC {dc}
                         </span>
                         <span className="text-ember">
-                          보정 {fmtSigned(totalMod)} · 성공률 {chance}%
+                          보정 {fmtSigned(mods.totalMod)} · {baseChance}%
+                          {boostedChance > baseChance ? ` (자동 ${boostedChance}%)` : ""}
                         </span>
                       </>
                     ) : (
@@ -337,95 +365,12 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
         </>
       ) : null}
 
-      {/* Rolled / Single-Boost Intervention Phase */}
-      {run.phase === "rolled" && run.roll ? (
-        <section className="panel gb-pop p-3.5" data-testid="roll-panel">
-          <p className="text-[11px] font-black text-ember">
-            {event.title} · {STAT_LABEL[run.roll.stat]} DC {run.roll.dc}
-          </p>
-
-          <div className="mt-2.5 flex items-center gap-3">
-            <div className="d20-die" data-testid="d20-die">
-              <small>D20</small>
-              <strong>{run.roll.effectiveDie}</strong>
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-lg font-black">
-                {run.roll.isCrit
-                  ? `대성공! (NAT ${run.roll.rawDie})`
-                  : run.roll.isFumble
-                    ? "대실패! (NAT 1)"
-                    : run.roll.success
-                      ? `성공! (합계 ${run.roll.total})`
-                      : `실패 위기 (합계 ${run.roll.total} / DC ${run.roll.dc})`}
-              </p>
-              <p className="mt-1 text-xs font-bold text-dim">
-                눈금 {run.roll.effectiveDie} {fmtSigned(run.roll.statMod)}(스탯)
-                {run.roll.relicMod !== 0 ? ` ${fmtSigned(run.roll.relicMod)}(유물)` : ""}
-                {run.roll.boostApplied > 0 ? ` +${run.roll.boostApplied}(보정)` : ""}
-                {" = "}
-                <b>{run.roll.total}</b>
-              </p>
-              {run.roll.floorApplied ? (
-                <p className="mt-0.5 text-[11px] font-bold text-ember">
-                  유물 보정: 눈금 {run.roll.rawDie} → {run.roll.effectiveDie}
-                </p>
-              ) : run.roll.fumbleGuarded ? (
-                <p className="mt-0.5 text-[11px] font-bold text-ember">
-                  네잎 필름 발동: 자연 1 → 2 (대실패 방어)
-                </p>
-              ) : null}
-              {!run.roll.success && !run.roll.isFumble ? (
-                <p className="mt-0.5 text-[11px] font-bold text-ember">
-                  DC까지 {run.roll.dc - run.roll.total} 부족합니다.
-                </p>
-              ) : null}
-              {run.roll.isFumble ? (
-                <p className="mt-0.5 text-[11px] font-bold text-ember">
-                  자연 1 대실패에는 보정을 적용할 수 없습니다.
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-col gap-2">
-            <button
-              type="button"
-              className="film-btn ghost min-h-[42px] w-full text-xs"
-              data-testid="boost-btn"
-              disabled={paused || run.boosts <= 0 || run.roll.boostUsed || run.roll.isFumble}
-              onClick={() => commitRun(applyBoost(run), "score")}
-            >
-              {run.roll.boostUsed
-                ? `이번 굴림 보정(+${run.roll.boostApplied}) 적용 완료`
-                : `보정 +${boostPower} 적용 (굴림당 1회 · 남은 ${run.boosts})`}
-            </button>
-
-            <button
-              type="button"
-              className="film-btn w-full"
-              data-testid="confirm-roll-btn"
-              disabled={paused}
-              onClick={() => {
-                const next = confirmRoll(run);
-                if (next.phase === "gameover") commitRun(next, "fail");
-                else if (next.phase === "ending") {
-                  commitRun(next, next.ending?.tone === "HAPPY" ? "win" : "fail");
-                } else if (next.lastResult?.success) commitRun(next, "score");
-                else commitRun(next, "fail");
-              }}
-            >
-              {run.roll.success ? "성공 결과 확정" : "실패 결과 확정"}
-            </button>
-          </div>
-        </section>
-      ) : null}
-
       {/* Relic Pick Phase */}
       {run.phase === "relic-pick" ? (
         <section className="flex flex-col gap-2.5" data-testid="relic-pick">
           {run.lastResult ? (
-            <div className="panel p-3">
+            <div className="panel gb-pop p-3">
+              {run.lastResult.roll ? <RollSummary roll={run.lastResult.roll} /> : null}
               <p className="text-xs font-black text-ember">
                 {run.lastResult.isCrit ? "대성공!" : "성공!"} · 유물 발견
               </p>
@@ -456,6 +401,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
       {/* Resolved Phase */}
       {run.phase === "resolved" && run.lastResult ? (
         <section className="panel gb-pop p-3.5" data-testid="resolved-panel">
+          {run.lastResult.roll ? <RollSummary roll={run.lastResult.roll} /> : null}
           <p className="text-xs font-black text-ember">
             {run.lastResult.isCrit
               ? "대성공!"
@@ -497,6 +443,7 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
       {/* Ending / Game Over */}
       {run.phase === "ending" || run.phase === "gameover" ? (
         <section className="panel gb-pop p-4" data-testid="end-panel">
+          {run.lastResult?.roll ? <RollSummary roll={run.lastResult.roll} /> : null}
           <p className="text-xs font-black text-ember">
             {run.phase === "gameover"
               ? "RUN OVER · 사망"
@@ -563,7 +510,6 @@ export function D20DungeonGame({ paused, onScore }: GameProps) {
   );
 
   function restartWith(classId: ClassId) {
-    setPreBoost(false);
     setShowRelics(false);
     setShowEndings(false);
     commitRun(createRun(classId, nowMs() >>> 0), "tap");

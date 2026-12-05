@@ -283,7 +283,7 @@ function rollD20(seed: number) {
   return { die: Math.floor(next.value * 20) + 1, seed: next.seed };
 }
 
-export function chooseOption(state: DungeonRunState, choiceId: string, preBoost = false): DungeonRunState {
+export function chooseOption(state: DungeonRunState, choiceId: string, forcedDie?: number): DungeonRunState {
   if (state.phase !== "encounter") return state;
   const event = getEvent(state.currentEventId);
   const choice = event.choices.find((item) => item.id === choiceId);
@@ -292,50 +292,31 @@ export function chooseOption(state: DungeonRunState, choiceId: string, preBoost 
   const next = structuredClone(state);
 
   if (choice.stat === "NONE") {
-    return finalizeOutcome(next, event, choice, true, false, false);
+    return finalizeOutcome(next, event, choice, true, false, false, null);
   }
 
-  let boostApplied = 0;
-  let boostUsed = false;
-  if (preBoost && next.boosts > 0) {
-    next.boosts -= 1;
-    boostApplied = getBoostPower(next);
-    boostUsed = true;
+  let rawDie: number;
+  if (forcedDie != null) {
+    rawDie = clamp(Math.floor(forcedDie), 1, 20);
+  } else {
+    const rolled = rollD20(next.seed);
+    next.seed = rolled.seed;
+    rawDie = rolled.die;
   }
 
-  const rolled = rollD20(next.seed);
-  next.seed = rolled.seed;
-  next.roll = evaluateDie(next, choice, rolled.die, boostApplied, boostUsed);
-  next.phase = "rolled";
-  return next;
-}
+  let roll = evaluateDie(next, choice, rawDie, 0, false);
 
-/** Apply boost at most ONCE per dice roll. */
-export function applyBoost(state: DungeonRunState): DungeonRunState {
-  if (state.phase !== "rolled" || !state.roll || state.boosts <= 0) return state;
-  if (state.roll.boostUsed || state.roll.isFumble) return state;
-  const event = getEvent(state.currentEventId);
-  const choice = event.choices.find((item) => item.id === state.roll?.choiceId);
-  if (!choice) return state;
+  // Automatic single boost per roll: spend 1 token only when it flips a non-fumble miss into success
+  if (!roll.success && !roll.isFumble && next.boosts > 0) {
+    const power = getBoostPower(next);
+    if (roll.total + power >= roll.dc) {
+      next.boosts -= 1;
+      roll = evaluateDie(next, choice, rawDie, power, true);
+    }
+  }
 
-  const next = structuredClone(state);
-  next.boosts -= 1;
-  const power = getBoostPower(next);
-  const prev = next.roll!;
-  next.roll = evaluateDie(next, choice, prev.rawDie, prev.boostApplied + power, true);
-  return next;
-}
-
-export function confirmRoll(state: DungeonRunState): DungeonRunState {
-  if (state.phase !== "rolled" || !state.roll) return state;
-  const event = getEvent(state.currentEventId);
-  const choice = event.choices.find((item) => item.id === state.roll?.choiceId);
-  if (!choice) return state;
-
-  const next = structuredClone(state);
-  const { success, isCrit, isFumble } = next.roll!;
   next.roll = null;
-  return finalizeOutcome(next, event, choice, success, isCrit, isFumble);
+  return finalizeOutcome(next, event, choice, roll.success, roll.isCrit, roll.isFumble, roll);
 }
 
 function finalizeOutcome(
@@ -345,12 +326,17 @@ function finalizeOutcome(
   success: boolean,
   isCrit: boolean,
   isFumble: boolean,
+  roll: RollState | null,
 ): DungeonRunState {
   const outcome = success ? choice.onSuccess : choice.onFailure;
   let hpDelta = outcome.hpDelta ?? 0;
   let goldDelta = outcome.goldDelta ?? 0;
   let boostDelta = outcome.boostDelta ?? 0;
   const notes: string[] = [];
+
+  if (roll?.boostUsed) {
+    notes.push(`자동 보정 +${roll.boostApplied} 발동`);
+  }
 
   if (success && choice.stat !== "NONE") {
     state.successes += 1;
@@ -408,6 +394,7 @@ function finalizeOutcome(
     goldDelta: actualGoldDelta,
     boostDelta: actualBoostDelta,
     ending: outcome.ending,
+    roll,
     log: fullLog,
   };
   state.history = [`${state.floor}F ${event.title}: ${fullLog}`, ...state.history].slice(0, 8);

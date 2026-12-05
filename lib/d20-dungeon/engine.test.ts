@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ALL_ENDINGS,
-  applyBoost,
   canAffordChoice,
   chooseOption,
-  confirmRoll,
   createRun,
   estimateSuccessChance,
   EVENTS,
@@ -18,7 +16,7 @@ import {
   RELICS,
 } from "./engine";
 
-test("content JSON meets minimum counts, endings, and schema integrity", () => {
+test("content JSON meets minimum counts, endings, schema integrity, and has no ending hints in choice labels", () => {
   assert.ok(EVENTS.length >= 16, `expected >= 16 events, got ${EVENTS.length}`);
   assert.ok(RELICS.length >= 12, `expected >= 12 relics, got ${RELICS.length}`);
   assert.ok(ALL_ENDINGS.some((item) => item.tone === "HAPPY"), "expected happy endings");
@@ -35,6 +33,7 @@ test("content JSON meets minimum counts, endings, and schema integrity", () => {
       else assert.ok(choice.dc >= 8 && choice.dc <= 18);
       assert.ok(choice.onSuccess.log.length > 0);
       assert.ok(choice.onFailure.log.length > 0);
+      assert.doesNotMatch(choice.label, /엔딩|해피|배드/, `choice label should not spoil endings: ${choice.label}`);
     }
   }
 });
@@ -49,45 +48,36 @@ test("starting classes have distinct stats, boost stocks, and mage starting reli
   assert.ok(mage.stats.INT > warrior.stats.INT && mage.relics.length === 1);
 });
 
-test("boost can be applied at most once per dice roll (pre-roll or post-roll)", () => {
-  let run = createRun("ROGUE", 7);
-  run.currentEventId = "goblin_ambush";
-  const smash = getEvent("goblin_ambush").choices[0]; // STR DC 11
+test("auto-boost triggers at most once per roll when it flips a miss, and never wastes tokens", () => {
+  const base = createRun("ROGUE", 7);
+  base.currentEventId = "goblin_ambush"; // smash: STR DC 11, ROGUE STR +1
 
-  // Case 1: post-roll boost applies once, second boost call is ignored
-  run = chooseOption(run, smash.id, false);
-  assert.equal(run.phase, "rolled");
-  run.roll = {
-    ...run.roll!,
-    rawDie: 8,
-    effectiveDie: 8,
-    statMod: 1,
-    relicMod: 0,
-    boostApplied: 0,
-    boostUsed: false,
-    total: 9,
-    isCrit: false,
-    isFumble: false,
-    success: false,
-  };
+  // 1) Near-miss (die 8 + STR 1 = 9 vs DC 11) -> auto-boost (+3) flips to 12 and consumes exactly 1 boost
+  const saved = chooseOption(base, "smash", 8);
+  assert.equal(saved.phase, "resolved");
+  assert.equal(saved.boosts, base.boosts - 1);
+  assert.equal(saved.lastResult?.success, true);
+  assert.equal(saved.lastResult?.roll?.boostUsed, true);
+  assert.equal(saved.lastResult?.roll?.boostApplied, 3);
+  assert.equal(saved.lastResult?.roll?.total, 12);
 
-  const once = applyBoost(run);
-  assert.equal(once.boosts, run.boosts - 1);
-  assert.equal(once.roll?.boostUsed, true);
-  assert.equal(once.roll?.total, 12);
-  assert.equal(once.roll?.success, true);
+  // 2) Already succeeds naturally (die 12 + STR 1 = 13 >= 11) -> does NOT consume boost
+  const natural = chooseOption(base, "smash", 12);
+  assert.equal(natural.boosts, base.boosts);
+  assert.equal(natural.lastResult?.success, true);
+  assert.equal(natural.lastResult?.roll?.boostUsed, false);
 
-  const twice = applyBoost(once);
-  assert.equal(twice.boosts, once.boosts);
-  assert.equal(twice.roll?.total, 12);
+  // 3) Deep miss beyond 1 boost (die 4 + STR 1 = 5; 5 + 3 = 8 < 11) -> does NOT waste boost
+  const hopeless = chooseOption(base, "smash", 4);
+  assert.equal(hopeless.boosts, base.boosts);
+  assert.equal(hopeless.lastResult?.success, false);
+  assert.equal(hopeless.lastResult?.roll?.boostUsed, false);
 
-  // Case 2: pre-roll boost also consumes the single boost slot for that roll
-  const pre = chooseOption(createRun("ROGUE", 9), getEvent(createRun("ROGUE", 9).currentEventId).choices[0].id, true);
-  if (pre.phase === "rolled") {
-    assert.equal(pre.roll?.boostUsed, true);
-    const blocked = applyBoost(pre);
-    assert.equal(blocked.boosts, pre.boosts);
-  }
+  // 4) Natural 1 fumble -> does NOT spend boost
+  const fumble = chooseOption(base, "smash", 1);
+  assert.equal(fumble.boosts, base.boosts);
+  assert.equal(fumble.lastResult?.success, false);
+  assert.equal(fumble.lastResult?.isFumble, true);
 });
 
 test("relics modify checks, boost power, damage reduction, and endless DC scaling", () => {
@@ -106,24 +96,15 @@ test("relics modify checks, boost power, damage reduction, and endless DC scalin
   assert.equal(getEffectiveDc(24, bossReturn), 17);
 
   run.floor = 12;
-  // floor 5 + totalMod 10 = 15 >= DC 15 -> 100% success!
   assert.equal(estimateSuccessChance(run, bossReturn), 100);
 
-  // Stone charm reduces HP loss by 2 (min 1)
-  run.currentEventId = "goblin_ambush";
-  const rolled = chooseOption(run, "smash");
-  rolled.roll = {
-    ...rolled.roll!,
-    rawDie: 2,
-    effectiveDie: 2,
-    total: 5,
-    isCrit: false,
-    isFumble: false,
-    success: false,
-  };
-  const failed = confirmRoll(rolled);
+  // Stone charm reduces HP loss by 2 (min 1) when boost cannot save
+  const weak = createRun("MAGE", 55);
+  weak.relics = ["stone_charm"];
+  weak.currentEventId = "goblin_ambush"; // smash STR DC 11, MAGE STR +0, die 2 + 3 < 11
+  const failed = chooseOption(weak, "smash", 2);
   assert.equal(failed.phase, "resolved");
-  assert.equal(failed.hp, run.hp - 2); // -4 reduced by 2 = -2
+  assert.equal(failed.hp, weak.hp - 2); // -4 reduced by 2 = -2
 });
 
 test("endless floors continue past 12F, refill boosts every 4 floors, and trigger Happy/Bad endings or death", () => {
@@ -131,17 +112,7 @@ test("endless floors continue past 12F, refill boosts every 4 floors, and trigge
   const run = createRun("WARRIOR", 99);
   run.floor = 12;
   run.currentEventId = "boss_icosahedron";
-  const delve = chooseOption(run, "boss_delve"); // non-ending continue route (relicDrop: true)
-  delve.roll = {
-    ...delve.roll!,
-    rawDie: 18,
-    effectiveDie: 18,
-    total: 22,
-    isCrit: false,
-    isFumble: false,
-    success: true,
-  };
-  const dropPhase = confirmRoll(delve);
+  const dropPhase = chooseOption(run, "boss_delve", 18); // non-ending continue route (relicDrop: true)
   assert.equal(dropPhase.phase, "relic-pick");
   const picked = pickRelic(dropPhase, dropPhase.pendingRelicChoices[0]);
   assert.equal(picked.phase, "resolved");
@@ -150,24 +121,13 @@ test("endless floors continue past 12F, refill boosts every 4 floors, and trigge
   const floor13 = nextFloor(picked);
   assert.equal(floor13.floor, 13);
   assert.equal(floor13.phase, "encounter");
-  // Entering floor 13: (13 - 1) % 4 === 0 -> automatic +1 boost refill
   assert.ok(floor13.boosts >= boostsBefore13 + 1);
 
   // 2) Happy ending triggers ending phase with tone HAPPY
   const happyRun = createRun("WARRIOR", 42);
   happyRun.floor = 12;
   happyRun.currentEventId = "boss_icosahedron";
-  const happyRoll = chooseOption(happyRun, "boss_return");
-  happyRoll.roll = {
-    ...happyRoll.roll!,
-    rawDie: 20,
-    effectiveDie: 20,
-    total: 24,
-    isCrit: true,
-    isFumble: false,
-    success: true,
-  };
-  const happyEnd = confirmRoll(happyRoll);
+  const happyEnd = chooseOption(happyRun, "boss_return", 20);
   assert.equal(happyEnd.phase, "ending");
   assert.equal(happyEnd.ending?.tone, "HAPPY");
   assert.equal(happyEnd.ending?.id, "happy_dawn");
@@ -176,17 +136,7 @@ test("endless floors continue past 12F, refill boosts every 4 floors, and trigge
   const badRun = createRun("MAGE", 42);
   badRun.floor = 6;
   badRun.currentEventId = "golden_contract";
-  const badRoll = chooseOption(badRun, "read_fine_print");
-  badRoll.roll = {
-    ...badRoll.roll!,
-    rawDie: 2,
-    effectiveDie: 2,
-    total: 6,
-    isCrit: false,
-    isFumble: false,
-    success: false,
-  };
-  const badEnd = confirmRoll(badRoll);
+  const badEnd = chooseOption(badRun, "read_fine_print", 2);
   assert.equal(badEnd.phase, "ending");
   assert.equal(badEnd.ending?.tone, "BAD");
   assert.equal(badEnd.ending?.id, "bad_debt");
@@ -195,20 +145,10 @@ test("endless floors continue past 12F, refill boosts every 4 floors, and trigge
   badRun.gold = 5;
   assert.equal(canAffordChoice(badRun, getEvent("wandering_peddler").choices[0]), false);
 
-  const doom = createRun("WARRIOR", 12);
+  const doom = createRun("MAGE", 12);
   doom.hp = 2;
   doom.currentEventId = "goblin_ambush";
-  const doomRoll = chooseOption(doom, "smash");
-  doomRoll.roll = {
-    ...doomRoll.roll!,
-    rawDie: 2,
-    effectiveDie: 2,
-    total: 6,
-    isCrit: false,
-    isFumble: false,
-    success: false,
-  };
-  const dead = confirmRoll(doomRoll);
+  const dead = chooseOption(doom, "smash", 2);
   assert.equal(dead.phase, "gameover");
   assert.equal(dead.hp, 0);
 });
