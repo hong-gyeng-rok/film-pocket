@@ -667,6 +667,83 @@ a {
   background: var(--dmg-soft);
 }
 
+.hwatu.highlight {
+  box-shadow: inset 0 0 0 2px var(--dmg-ink);
+  background: var(--dmg-lcd);
+}
+
+.gostop-deck-strip {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.deck-pile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  padding: 5px 8px;
+  border: 3px solid var(--dmg-ink);
+  background: var(--dmg-ink);
+  color: var(--dmg-lcd);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: 2px 2px 0 var(--dmg-mid);
+}
+
+.deck-pile.ready {
+  background: var(--dmg-lcd);
+  color: var(--dmg-ink);
+  box-shadow: inset 0 0 0 2px var(--dmg-ink), 2px 2px 0 var(--dmg-ink);
+}
+
+.turn-cards {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 3px solid var(--dmg-ink);
+  background: var(--dmg-lcd);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.turn-card-slot {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+.turn-card-label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.turn-card-label small {
+  font-size: 9px;
+  color: var(--dmg-mid);
+}
+
+.turn-card-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+}
+
 
 .install-btn {
   position: fixed;

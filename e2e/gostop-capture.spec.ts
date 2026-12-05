@@ -83,7 +83,7 @@ test("a matgo hand can reach a go or stop choice", async ({ page }) => {
   let found = false;
   for (let deal = 0; deal < 12 && !found; deal += 1) {
     await begin(page, "맞고");
-    for (let step = 0; step < 80 && !found; step += 1) {
+    for (let step = 0; step < 120 && !found; step += 1) {
       if (await page.getByTestId("decide-hint").count()) {
         found = true;
         break;
@@ -97,12 +97,17 @@ test("a matgo hand can reach a go or stop choice", async ({ page }) => {
         await choice.first().tap();
         continue;
       }
+      const freeFlip = page.getByTestId("free-flip");
+      if (await freeFlip.count()) {
+        await freeFlip.tap();
+        continue;
+      }
       const card = page.locator("[data-testid=hand-card]:enabled").first();
       if (await card.count()) {
         await card.tap();
         continue;
       }
-      break;
+      await page.waitForTimeout(300);
     }
   }
   expect(found).toBe(true);

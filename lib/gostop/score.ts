@@ -1,4 +1,4 @@
-/** Go-Stop scoring, go multipliers, and 박 penalties. */
+/** Standard Korean Go-Stop (3p) and Matgo (2p) scoring, go rules, and 박 penalties. */
 
 import { HWATU, type Animal, type Hwatu } from "./cards";
 
@@ -21,6 +21,18 @@ export type ScorePart = {
 const GODORI = ["warbler", "cuckoo", "geese"] as const;
 const GODORI_SET = new Set<Animal>(GODORI);
 
+export function winThreshold(players: number) {
+  return players === 2 ? 7 : 3;
+}
+
+export function piBakThreshold(players: number) {
+  return players === 2 ? 7 : 5;
+}
+
+export function nagariMultiplier(nagari: number) {
+  return 2 ** Math.min(Math.max(0, nagari), 3);
+}
+
 export function cardsOf(ids: number[]) {
   return ids.map((id) => HWATU[id]).filter(Boolean);
 }
@@ -28,7 +40,9 @@ export function cardsOf(ids: number[]) {
 export function scoreCaptures(cards: Hwatu[], bonusPi = 0, bonusPoints = 0): ScorePart {
   const withPi = scoreOnce(cards, true, bonusPi, bonusPoints);
   const asAnimal = scoreOnce(cards, false, bonusPi, bonusPoints);
-  return withPi.total >= asAnimal.total ? withPi : asAnimal;
+  const withPiEff = withPi.total * (withPi.animalCount >= 7 ? 2 : 1);
+  const asAnimalEff = asAnimal.total * (asAnimal.animalCount >= 7 ? 2 : 1);
+  return asAnimalEff > withPiEff ? asAnimal : withPi;
 }
 
 function scoreOnce(cards: Hwatu[], gukjinAsPi: boolean, bonusPi: number, bonusPoints: number): ScorePart {
@@ -63,7 +77,7 @@ function scoreOnce(cards: Hwatu[], gukjinAsPi: boolean, bonusPi: number, bonusPo
     total: bright + animal + ribbon + pi + bonusPoints,
     piCount,
     brightCount: cards.filter((card) => card.kind === "bright").length,
-    animalCount: gukjinAsPi ? animals.length : animals.length,
+    animalCount: animals.length,
     gukjinAsPi,
     godori,
     hong,
@@ -72,30 +86,47 @@ function scoreOnce(cards: Hwatu[], gukjinAsPi: boolean, bonusPi: number, bonusPo
   };
 }
 
-/** Winner base points, doubled once per go, then each 박 that applies. */
+/**
+ * Standard Korean settlement:
+ * - Each Go adds +1 point; 3 Go doubles (×2), 4 Go ×4, etc.
+ * - Shakes/bombs double per shake (×2^shakes).
+ * - 피박: winner scored pi AND loser has <= 7 pi (Matgo) or <= 5 pi (3p Go-Stop).
+ * - 광박: winner scored brights AND loser has 0 brights.
+ * - 멍박(멍따): winner has 7+ animals (×2 regardless of loser's animals).
+ * - 고박: loser had called Go earlier (×2).
+ * - 나가리: previous round draw multiplier (×2^nagari, capped at ×8).
+ */
 export function payment(input: {
   base: number;
   winnerGos: number;
   winnerShakes: number;
   winnerPiPoints: number;
   winnerBrightPoints: number;
-  winnerAnimalPoints: number;
+  winnerAnimals: number;
   loserPi: number;
   loserBrights: number;
-  loserAnimals: number;
   loserGos: number;
+  players?: number;
+  nagari?: number;
 }) {
-  if (input.base <= 0) return { total: 0, piBak: false, brightBak: false, animalBak: false, goBak: 1, shake: 1 };
-  let total = input.base * 2 ** input.winnerGos * 2 ** input.winnerShakes;
-  const piBak = input.winnerPiPoints > 0 && input.loserPi <= 5;
+  if (input.base <= 0) {
+    return { total: 0, piBak: false, brightBak: false, animalBak: false, goBak: 1, shake: 1, goMult: 1, nagariMult: 1 };
+  }
+  const players = input.players ?? 2;
+  const goBonus = Math.max(0, input.winnerGos);
+  const goMult = input.winnerGos >= 3 ? 2 ** (input.winnerGos - 2) : 1;
+  const shake = 2 ** Math.max(0, input.winnerShakes);
+  const nagariMult = nagariMultiplier(input.nagari ?? 0);
+  let total = (input.base + goBonus) * goMult * shake * nagariMult;
+  const piBak = input.winnerPiPoints > 0 && input.loserPi <= piBakThreshold(players);
   const brightBak = input.winnerBrightPoints > 0 && input.loserBrights === 0;
-  const animalBak = input.winnerAnimalPoints > 0 && input.loserAnimals === 0;
-  const goBak = 2 ** Math.max(0, input.loserGos);
+  const animalBak = input.winnerAnimals >= 7;
+  const goBak = input.loserGos > 0 ? 2 : 1;
   if (piBak) total *= 2;
   if (brightBak) total *= 2;
   if (animalBak) total *= 2;
   total *= goBak;
-  return { total, piBak, brightBak, animalBak, goBak, shake: 2 ** input.winnerShakes };
+  return { total, piBak, brightBak, animalBak, goBak, shake, goMult, nagariMult };
 }
 
 export type CaptureFacts = {
@@ -133,8 +164,9 @@ export type StopSeat = {
 };
 
 /** What the human sees when choosing 고 or 스톱. */
-export function stopOutlook(mine: StopSeat, others: StopSeat[]) {
+export function stopOutlook(mine: StopSeat, others: StopSeat[], players = others.length + 1, nagari = 0) {
   const my = captureFacts(mine.cards, mine.bonusPi, mine.bonusPoints);
+  const threshold = winThreshold(players);
   let payout = 0;
   const rows = others.map((other) => {
     const facts = captureFacts(other.cards, other.bonusPi, other.bonusPoints);
@@ -144,11 +176,12 @@ export function stopOutlook(mine: StopSeat, others: StopSeat[]) {
       winnerShakes: mine.shakes,
       winnerPiPoints: my.score.pi,
       winnerBrightPoints: my.score.bright,
-      winnerAnimalPoints: my.score.animal,
+      winnerAnimals: my.score.animalCount,
       loserPi: facts.score.piCount,
       loserBrights: facts.score.brightCount,
-      loserAnimals: facts.score.animalCount,
       loserGos: other.gos,
+      players,
+      nagari,
     });
     payout += settled.total;
     const threat = payment({
@@ -157,17 +190,18 @@ export function stopOutlook(mine: StopSeat, others: StopSeat[]) {
       winnerShakes: other.shakes,
       winnerPiPoints: facts.score.pi,
       winnerBrightPoints: facts.score.bright,
-      winnerAnimalPoints: facts.score.animal,
+      winnerAnimals: facts.score.animalCount,
       loserPi: my.score.piCount,
       loserBrights: my.score.brightCount,
-      loserAnimals: my.score.animalCount,
       loserGos: mine.gos,
+      players,
+      nagari,
     });
     return { name: other.name, total: facts.score.total, facts, shakes: other.shakes, threat };
   });
   const risks: string[] = [];
   for (const row of rows) {
-    if (row.total >= 3) risks.push(`${row.name} ${row.total}점`);
+    if (row.total >= Math.max(3, threshold - 2)) risks.push(`${row.name} ${row.total}점`);
     else if (row.facts.score.brightCount >= 2) risks.push(`${row.name} 광 ${row.facts.score.brightCount}장`);
     else if (row.facts.godoriHave >= 2) risks.push(`${row.name} 고도리 ${row.facts.godoriHave}/3`);
     else if (row.facts.hong >= 2) risks.push(`${row.name} 홍단 ${row.facts.hong}/3`);
@@ -177,7 +211,7 @@ export function stopOutlook(mine: StopSeat, others: StopSeat[]) {
     const baks = [
       row.threat.piBak ? "피박" : "",
       row.threat.brightBak ? "광박" : "",
-      row.threat.animalBak ? "멍박" : "",
+      row.threat.animalBak ? "멍따" : "",
     ].filter(Boolean);
     if (baks.length && row.facts.score.total > 0) risks.push(`지면 ${baks.join("·")}`);
   }

@@ -6,13 +6,16 @@ import { PixelIcon } from "@/components/pixel-icon";
 import { RulesSheet } from "@/components/rules-sheet";
 import { fx } from "@/lib/feedback";
 import { hwatu, hwatuLabel, hwatuRows, monthOf } from "@/lib/gostop/cards";
-import { captureFacts, stopOutlook, type StopSeat } from "@/lib/gostop/score";
+import { captureFacts, nagariMultiplier, stopOutlook, winThreshold, type StopSeat } from "@/lib/gostop/score";
 import {
+  advanceGo,
   bombGo,
   bombMonths,
   continueGo,
   createGo,
   decideGo,
+  flipDeck,
+  freeFlipGo,
   humanGo,
   shakeGo,
   shakeMonths,
@@ -25,18 +28,18 @@ import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
 
 const RULES = [
-  "맞고는 두 명, 각자 10장, 바닥 8장. 고스톱은 세 명, 각자 7장, 바닥 6장.",
-  "같은 달 패를 내면 먹습니다. 바닥에 세 장이면 싹쓸이, 한 장도 없으면 깔았다가 뒤집기.",
-  "쪽은 빈 달에 냈는데 같은 달이 뒤집힐 때. 따닥은 두 장 중 하나를 먹고 나머지가 뒤집힐 때. 뻑은 한 장을 맞췄는데 같은 달이 또 나올 때, 그 더미는 바닥에 남습니다.",
-  "세 장을 쥐고 바닥의 마지막 한 장을 먹으면 폭탄입니다. 세 장을 흔들면 이겼을 때 두 배가 됩니다.",
-  "광 3장은 3점, 비광이 낀 3광은 2점, 4광은 4점, 5광은 15점.",
-  "고도리는 2·4·8월 열끗으로 5점. 홍단·청단·초단은 각 3점.",
-  "띠와 열끗은 다섯 장부터 1점, 한 장마다 1점. 피는 열 장부터 1점. 쌍피와 국진은 두 장으로 칠 수 있어요.",
-  "고를 하면 점수가 두 배. 고 뒤에 상대가 이기면 고박. 피 5장 이하면 피박, 광이 없으면 광박, 열끗이 없으면 멍박.",
+  "맞고(2인)는 각자 10장·바닥 8장·7점부터, 고스톱(3인)은 각자 7장·바닥 6장·3점부터 고/스톱.",
+  "한 턴은 ① 손패 1장 내기 → ② 중앙 덱에서 1장 뒤집기 순서로 진행됩니다.",
+  "낸 패나 뒤집은 패가 바닥 2장과 맞으면 먹을 1장을 고릅니다. 3장이 깔려 있으면 4장을 모두 먹습니다.",
+  "쪽(빈 달에 낸 뒤 같은 달 뒤집기)·따닥(2장 중 1장 먹고 남은 1장 뒤집기)·판쓸이·뻑 먹기·폭탄은 상대 피 1장을 뺏습니다.",
+  "1장을 맞췄는데 같은 달이 뒤집히면 뻑(바닥에 3장 묶임). 한 판에 3뻑이면 즉시 승리합니다.",
+  "같은 달 3장을 흔들면 ×2배. 바닥의 1장을 폭탄으로 먹으면 ×2배·피 뺏기 + 패를 안 내고 덱만 뒤집는 빈 턴 2회.",
+  "광 3장 3점(비광 포함 2점), 4광 4점, 5광 15점. 고도리 5점, 홍·청·초단 각 3점. 열끗·띠 5장부터, 피 10장부터 1점.",
+  "1고 +1점, 2고 +2점, 3고부터 +1점과 ×2배씩. 피박(맞고 7장·3인 5장 이하), 광박, 멍따(열끗 7장 이상), 고박 각 ×2. 아무도 못 나면 나가리(다음 판 ×2).",
 ];
 
 function isGo(value: unknown): value is GsState {
-  return Boolean(value && typeof value === "object" && (value as GsState).v === 1 && Array.isArray((value as GsState).seats));
+  return Boolean(value && typeof value === "object" && (value as GsState).v === 2 && Array.isArray((value as GsState).seats));
 }
 
 function outlookFor(table: GsState) {
@@ -48,7 +51,7 @@ function outlookFor(table: GsState) {
     gos: player.gos,
     shakes: player.shakes,
   });
-  return stopOutlook(seatOf(table.seats[0]), table.seats.slice(1).map(seatOf));
+  return stopOutlook(seatOf(table.seats[0]), table.seats.slice(1).map(seatOf), table.players, table.nagari);
 }
 
 function CaptureStrip({ seat, active }: { seat: GsState["seats"][number]; active: boolean }) {
@@ -65,10 +68,12 @@ function CaptureStrip({ seat, active }: { seat: GsState["seats"][number]; active
         <span>{facts.score.total}점</span>
         <span>고 {seat.gos}</span>
         <span>흔들·폭탄 ×{multiple}</span>
+        {seat.freeFlips > 0 ? <span>빈턴 {seat.freeFlips}</span> : null}
       </p>
       <p className="capture-line">
         <span>광 {facts.brightIds.length}</span>
         {facts.brightIds.map((id) => <PixelIcon key={id} rows={hwatuRows(id)} scale={1} />)}
+        <span>열끗 {facts.score.animalCount}</span>
         <span>홍{facts.hong}/3 청{facts.cheong}/3 초{facts.cho}/3</span>
         <span>고도리 {facts.godoriHave}/3</span>
         {facts.godoriIds.map((id) => <PixelIcon key={id} rows={hwatuRows(id)} scale={1} />)}
@@ -83,15 +88,16 @@ function HwatuButton({
   onClick,
   disabled,
   testId,
-  matchCount = 0,
+  tag = "",
+  highlight = false,
 }: {
   id: number;
   onClick?: () => void;
   disabled?: boolean;
   testId?: string;
-  matchCount?: number;
+  tag?: string;
+  highlight?: boolean;
 }) {
-  const tag = matchCount >= 3 ? "싹쓸" : matchCount === 2 ? "선택" : matchCount === 1 ? "짝" : "";
   const body = (
     <>
       <PixelIcon rows={hwatuRows(id)} scale={2} />
@@ -106,12 +112,12 @@ function HwatuButton({
       ) : null}
     </>
   );
-  if (!onClick) return <span className="hwatu field">{body}</span>;
+  if (!onClick) return <span className={`hwatu field${highlight ? " highlight" : ""}`}>{body}</span>;
   return (
     <button
       type="button"
       className="hwatu"
-      style={matchCount > 0 ? { boxShadow: "inset 0 0 0 2px var(--dmg-ink)" } : undefined}
+      style={highlight ? { boxShadow: "inset 0 0 0 2px var(--dmg-ink)" } : undefined}
       data-testid={testId}
       disabled={disabled}
       onClick={onClick}
@@ -130,11 +136,35 @@ export function GoStopGame({ paused, onScore }: GameProps) {
     if (table) scoreRef.current(Math.max(table.peak, table.seats[0].won));
   }, [table, scoreRef]);
 
+  useEffect(() => {
+    if (!table || paused) return;
+    const isAiPlay = table.phase === "play" && !table.seats[table.turn].human;
+    const isAutoStep = isAiPlay || table.phase === "flip" || table.phase === "resolve";
+    if (!isAutoStep) return;
+
+    const delay = table.phase === "flip" ? 360 : table.phase === "resolve" ? 460 : 400;
+    const timer = window.setTimeout(() => {
+      const prevWon = table.seats[0].won;
+      const next = advanceGo(table);
+      writeBlob("gostop", next);
+      if (next.phase === "over") {
+        fx(next.seats[0].won > prevWon ? "win" : next.endedByNagari ? "tap" : "fail");
+      } else if (next.phase === "decide") {
+        fx("score");
+      } else if (next.phase === "resolve" && next.turnAction?.events.some((e) => e === "jjok" || e === "ttadak" || e === "ppuk" || e === "clear" || e === "bomb")) {
+        fx("score");
+      } else {
+        fx("tap");
+      }
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [table, paused]);
+
   if (!table) {
     return (
       <div className="scroll-pad">
         <h2 className="text-2xl font-black">고스톱</h2>
-        <p className="text-sm text-dim">두 명이면 맞고, 세 명이면 고스톱. 점수는 이 판에 남습니다.</p>
+        <p className="text-sm text-dim">두 명이면 맞고(7점), 세 명이면 고스톱(3점). 손패를 내고 덱에서 한 장을 뒤집습니다.</p>
         <div className="flex gap-2">
           <button type="button" className="film-btn" onClick={() => start(2)}>맞고</button>
           <button type="button" className="film-btn ghost" onClick={() => start(3)}>세 명</button>
@@ -146,8 +176,11 @@ export function GoStopGame({ paused, onScore }: GameProps) {
 
   const seat = table.seats[table.turn];
   const mine = table.seats[0];
-  const shakes = !paused && table.phase === "play" && seat.human ? shakeMonths(seat) : [];
-  const bombs = !paused && table.phase === "play" && seat.human ? bombMonths(seat, table.field) : [];
+  const myTurnPlay = !paused && table.phase === "play" && seat.human;
+  const shakes = myTurnPlay ? shakeMonths(seat) : [];
+  const bombs = myTurnPlay ? bombMonths(seat, table.field) : [];
+  const canFreeFlip = myTurnPlay && mine.freeFlips > 0;
+  const canTapDeck = !paused && ((table.phase === "flip" && seat.human) || canFreeFlip);
 
   const fieldMonths = new Map<number, number>();
   for (const cardId of table.field) {
@@ -155,8 +188,16 @@ export function GoStopGame({ paused, onScore }: GameProps) {
     fieldMonths.set(m, (fieldMonths.get(m) ?? 0) + 1);
   }
 
+  const parkedIds = table.turnAction?.parked ?? [];
+  const floorCards = [...table.field, ...parkedIds];
+  const parkedSet = new Set(parkedIds);
+
   const ordered = [mine, ...table.seats.filter((player) => player.id !== 0)];
   const outlook = table.phase === "decide" && table.turn === 0 ? outlookFor(table) : null;
+  const targetScore = winThreshold(table.players);
+
+  const shownPlayed = table.turnAction ? table.turnAction.playedCard : table.lastPlayed;
+  const shownFlip = table.turnAction ? table.turnAction.flippedCard : table.lastFlip;
 
   return (
     <div className="play-frame">
@@ -167,41 +208,142 @@ export function GoStopGame({ paused, onScore }: GameProps) {
       </div>
       <div className="gostop-table" data-play>
         <div className="flex items-center justify-between gap-2 text-xs font-bold text-dim">
-          <span>바닥 {table.field.length}장 · 덱 {table.deck.length}장</span>
+          <span>
+            바닥 {table.field.length}장 · 목표 {targetScore}점
+            {table.nagari > 0 ? ` · 나가리 ×${nagariMultiplier(table.nagari)}` : ""}
+          </span>
           <span>누적 {mine.won}점</span>
         </div>
-        <p className="panel p-2 text-sm font-bold">{table.message}</p>
-        <div className="hwatu-floor">
-          {table.field.map((id) => <HwatuButton key={id} id={id} />)}
-          {table.field.length === 0 ? <span className="text-sm text-dim">바닥이 비었습니다</span> : null}
+
+        <div className="gostop-deck-strip">
+          <button
+            type="button"
+            className={`deck-pile${canTapDeck ? " ready" : ""}`}
+            data-testid="deck-pile"
+            disabled={!canTapDeck}
+            onClick={() => {
+              if (table.phase === "flip") {
+                writeBlob("gostop", flipDeck(table));
+                fx("tap");
+              } else if (canFreeFlip) {
+                writeBlob("gostop", freeFlipGo(table));
+                fx("tap");
+              }
+            }}
+          >
+            <span>덱 {table.deck.length}장</span>
+            <small className="text-[9px] font-bold">
+              {table.phase === "flip" ? "뒤집기!" : canFreeFlip ? `빈턴 ${mine.freeFlips}` : "더미"}
+            </small>
+          </button>
+
+          <div className="turn-cards" data-testid="turn-preview">
+            <div className="turn-card-slot">
+              {shownPlayed != null ? <PixelIcon rows={hwatuRows(shownPlayed)} scale={1} /> : null}
+              <div className="turn-card-label">
+                <small>낸 패</small>
+                <span>
+                  {table.turnAction?.bombMonth != null
+                    ? `${table.turnAction.bombMonth}월 폭탄`
+                    : shownPlayed != null
+                      ? hwatuLabel(shownPlayed)
+                      : "대기"}
+                </span>
+              </div>
+            </div>
+            <span className="text-xs font-black text-dim" aria-hidden>→</span>
+            <div className="turn-card-slot">
+              {shownFlip != null ? <PixelIcon rows={hwatuRows(shownFlip)} scale={1} /> : null}
+              <div className="turn-card-label">
+                <small>덱 뒤집기</small>
+                <span>
+                  {table.phase === "flip"
+                    ? "뒤집는 중…"
+                    : shownFlip != null
+                      ? hwatuLabel(shownFlip)
+                      : "대기"}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
-        {table.phase === "choose" ? (
+
+        <div className="panel p-2">
+          <p className="text-sm font-bold">{table.message}</p>
+          {table.log.length > 0 && table.log[0] !== table.message ? (
+            <p className="mt-0.5 text-[11px] font-bold text-dim">{table.log[0]}</p>
+          ) : table.log.length > 1 ? (
+            <p className="mt-0.5 text-[11px] font-bold text-dim">{table.log[1]}</p>
+          ) : null}
+        </div>
+
+        <div className="hwatu-floor">
+          {floorCards.map((id) => {
+            const isParked = parkedSet.has(id);
+            const isPpuk = table.ppukMonths.includes(monthOf(id));
+            const isRecentFlip = id === table.lastFlip && !isParked;
+            const isRecentPlay = id === table.lastPlayed && !isParked;
+            const tag = isParked ? "짝?" : isPpuk ? "뻑" : isRecentFlip ? "뒤집" : isRecentPlay ? "냄" : "";
+            return (
+              <HwatuButton
+                key={id}
+                id={id}
+                tag={tag}
+                highlight={isParked || isRecentFlip || isRecentPlay}
+              />
+            );
+          })}
+          {floorCards.length === 0 ? <span className="text-sm text-dim">바닥이 비었습니다</span> : null}
+        </div>
+
+        {table.phase === "choose-hand" || table.phase === "choose-draw" ? (
           <div className="panel p-2">
-            <p className="mb-1.5 text-xs font-black">먹을 바닥 패를 고르세요</p>
+            <p className="mb-1.5 text-xs font-black">
+              {table.phase === "choose-draw" && table.turnAction?.flippedCard != null
+                ? `뒤집은 ${hwatuLabel(table.turnAction.flippedCard)} — 먹을 바닥 패를 고르세요`
+                : "먹을 바닥 패를 고르세요"}
+            </p>
             <div className="hwatu-floor">
               {table.choice.map((id) => (
-                <HwatuButton key={id} id={id} testId="field-choice" onClick={() => commit(table.pendingHand ?? 0, id)} />
+                <HwatuButton key={id} id={id} testId="field-choice" highlight onClick={() => commit(table.pendingHand ?? 0, id)} />
               ))}
             </div>
           </div>
         ) : null}
+
         <div className="hwatu-hand">
           {mine.hand.map((id, index) => {
-            const matchCount = table.phase === "play" && table.turn === 0 ? fieldMonths.get(monthOf(id)) ?? 0 : 0;
+            const matchCount = myTurnPlay ? fieldMonths.get(monthOf(id)) ?? 0 : 0;
+            const tag = matchCount >= 3 ? "싹" : matchCount === 2 ? "선택" : matchCount === 1 ? "짝" : "";
             return (
               <HwatuButton
                 key={id}
                 id={id}
                 testId="hand-card"
-                matchCount={matchCount}
-                disabled={paused || table.turn !== 0 || (table.phase !== "play" && table.phase !== "choose")}
+                tag={tag}
+                highlight={matchCount > 0}
+                disabled={paused || table.turn !== 0 || table.phase !== "play"}
                 onClick={() => commit(index, null)}
               />
             );
           })}
         </div>
+
         <PlayControlSlot>
           <div className="hand-actions">
+            {canFreeFlip ? (
+              <button
+                type="button"
+                className="film-btn"
+                data-testid="free-flip"
+                onClick={() => {
+                  writeBlob("gostop", freeFlipGo(table));
+                  fx("tap");
+                }}
+              >
+                빈 턴 · 덱 뒤집기 ({mine.freeFlips})
+              </button>
+            ) : null}
             {shakes.map((month) => (
               <button key={month} type="button" className="film-btn ghost" onClick={() => { writeBlob("gostop", shakeGo(table, month)); fx("score"); }}>
                 {month}월 흔들기
@@ -245,7 +387,7 @@ export function GoStopGame({ paused, onScore }: GameProps) {
     const prevWon = table.seats[0].won;
     const next = humanGo(table, index, choice);
     writeBlob("gostop", next);
-    if (next.phase === "over") fx(next.seats[0].won > prevWon ? "win" : "fail");
+    if (next.phase === "over") fx(next.seats[0].won > prevWon ? "win" : next.endedByNagari ? "tap" : "fail");
     else if (next.phase === "decide") fx("score");
     else fx("tap");
   }
