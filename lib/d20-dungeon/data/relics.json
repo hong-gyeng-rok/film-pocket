@@ -1,0 +1,100 @@
+[
+  {
+    "id": "iron_gauntlet",
+    "name": "강철 건틀릿",
+    "description": "모든 STR 판정에 +2 보정을 얻습니다.",
+    "effectType": "stat_bonus_str",
+    "value": 2
+  },
+  {
+    "id": "shadow_boots",
+    "name": "그림자 장화",
+    "description": "모든 DEX 판정에 +2 보정을 얻습니다.",
+    "effectType": "stat_bonus_dex",
+    "value": 2
+  },
+  {
+    "id": "arcane_monocle",
+    "name": "비전 단안경",
+    "description": "모든 INT 판정에 +2 보정을 얻습니다.",
+    "effectType": "stat_bonus_int",
+    "value": 2
+  },
+  {
+    "id": "loaded_die",
+    "name": "납 채운 주사위",
+    "description": "주사위 눈금이 5 미만이면 최소 5로 보정합니다.",
+    "effectType": "roll_floor",
+    "value": 5
+  },
+  {
+    "id": "keen_lens",
+    "name": "예리한 렌즈",
+    "description": "자연 19와 20 모두 대성공(크리티컬)으로 판정합니다.",
+    "effectType": "crit_range",
+    "value": 19
+  },
+  {
+    "id": "lucky_clover",
+    "name": "네잎 필름",
+    "description": "자연 1(대실패)을 자동으로 2로 바꿔 보정 토큰을 쓸 수 있게 합니다.",
+    "effectType": "fumble_guard",
+    "value": 1
+  },
+  {
+    "id": "rewind_spool",
+    "name": "되감기 스풀",
+    "description": "획득 시 리롤 +2. 이후 3개 층을 넘길 때마다 리롤 +1 충전.",
+    "effectType": "reroll_spool",
+    "value": 2
+  },
+  {
+    "id": "focus_prism",
+    "name": "초점 프리즘",
+    "description": "보정(+3) 토큰의 효과가 +5로 강화됩니다.",
+    "effectType": "boost_power",
+    "value": 2
+  },
+  {
+    "id": "merchant_scale",
+    "name": "상인의 저울",
+    "description": "보유 골드 40G마다 모든 주사위 판정 +1 (최대 +3).",
+    "effectType": "gold_mod",
+    "value": 40
+  },
+  {
+    "id": "vampire_fang",
+    "name": "흡혈 송곳니",
+    "description": "주사위 판정에 성공할 때마다 HP를 2 회복합니다.",
+    "effectType": "heal_on_success",
+    "value": 2
+  },
+  {
+    "id": "stone_charm",
+    "name": "돌부적",
+    "description": "판정 실패로 받는 HP 피해를 2 줄입니다 (최소 1).",
+    "effectType": "damage_reduce",
+    "value": 2
+  },
+  {
+    "id": "giant_slayer",
+    "name": "거인 사냥꾼",
+    "description": "DC 14 이상의 고난도 판정에 +2 보정을 얻습니다.",
+    "effectType": "high_dc_bonus",
+    "value": 2
+  },
+  {
+    "id": "golden_magnet",
+    "name": "황금 자석",
+    "description": "주사위 판정에 성공할 때마다 골드를 12G 더 얻습니다.",
+    "effectType": "gold_on_success",
+    "value": 12
+  },
+  {
+    "id": "heart_vessel",
+    "name": "심장 용기",
+    "description": "획득 시 최대 HP +6 및 현재 HP +6을 즉시 회복합니다.",
+    "effectType": "max_hp_bonus",
+    "value": 6
+  }
+]

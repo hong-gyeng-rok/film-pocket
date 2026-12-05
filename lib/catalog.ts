@@ -29,6 +29,7 @@ export const GAMES: GameMeta[] = [
   { slug: "sudoku", name: "스도쿠", emoji: "🔢", category: "puzzle", track: "label", scroll: true, reset: "keep", hint: "가로·세로·3×3 칸에 1~9를 채우세요" },
   { slug: "nonogram", name: "노노그램", emoji: "🖼️", category: "puzzle", track: "label", scroll: true, reset: "keep", hint: "숫자 힌트를 보고 칸을 칠해 그림을 완성하세요" },
   { slug: "story", name: "붉은 암실", emoji: "📸", category: "story", track: "label", scroll: true, reset: "story", hint: "골목 끝 사진관의 밤" },
+  { slug: "d20-dungeon", name: "D20 던전", emoji: "🎲", category: "story", track: "high", scroll: true, reset: "run", hint: "주사위·보정·유물로 12층 텍스트 던전을 돌파하세요" },
   { slug: "battler", name: "카드원정", emoji: "🃏", category: "cards", track: "high", scroll: true, reset: "run", hint: "두 막을 넘는 카드 원정" },
   { slug: "poker", name: "포커", emoji: "♠️", category: "cards", track: "high", scroll: true, reset: "run", hint: "노리밋 홀덤, 폰 안의 상대와" },
   { slug: "blackjack", name: "블랙잭", emoji: "🂡", category: "cards", track: "high", scroll: true, reset: "run", hint: "히트, 스탠드, 더블, 스플릿. 딜러는 소프트 17에 멈춤" },

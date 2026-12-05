@@ -744,6 +744,78 @@ a {
   font-weight: 800;
 }
 
+.d20-class-card,
+.d20-choice {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  border: 3px solid var(--dmg-ink);
+  background: var(--dmg-lcd);
+  padding: 10px 12px;
+  color: var(--dmg-ink);
+  text-align: left;
+  box-shadow: 3px 3px 0 var(--dmg-ink);
+}
+
+.d20-class-card:active,
+.d20-choice:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--dmg-ink);
+}
+
+.d20-choice:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.d20-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid var(--dmg-ink);
+  background: var(--dmg-soft);
+  padding: 1px 6px;
+  color: var(--dmg-ink);
+  line-height: 1.35;
+}
+
+.d20-mini-btn {
+  border: 2px solid var(--dmg-ink);
+  background: var(--dmg-soft);
+  padding: 2px 7px;
+  color: var(--dmg-ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.d20-die {
+  display: flex;
+  width: 66px;
+  height: 66px;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid var(--dmg-ink);
+  background: var(--dmg-ink);
+  color: var(--dmg-lcd);
+  box-shadow: 3px 3px 0 var(--dmg-mid);
+  line-height: 1;
+}
+
+.d20-die small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.d20-die strong {
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 900;
+}
+
 
 .install-btn {
   position: fixed;

@@ -10,6 +10,7 @@ import { BreakoutGame } from "@/games/breakout";
 import { BreweryGame } from "@/games/brewery";
 import { CatchGame } from "@/games/catch";
 import { CollectGame } from "@/games/collect";
+import { D20DungeonGame } from "@/games/d20-dungeon";
 import { FlappyGame } from "@/games/flappy";
 import { GoStopGame } from "@/games/gostop";
 import { MahjongGame } from "@/games/mahjong";
@@ -54,6 +55,7 @@ export const GAME_COMPONENTS: Record<string, ComponentType<GameProps>> = {
   sudoku: SudokuGame,
   nonogram: NonogramGame,
   story: StoryGame,
+  "d20-dungeon": D20DungeonGame,
   battler: BattlerGame,
   brewery: BreweryGame,
   collect: CollectGame,
