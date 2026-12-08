@@ -53,7 +53,7 @@ export function BattlerGame({ paused, onScore }: GameProps) {
   const [shake, setShake] = useState(false);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const floatId = useRef(0);
-  const drag = useRef<{ index: number; x: number; y: number } | null>(null);
+  const drag = useRef<{ index: number; x: number; y: number; scrollTop: number } | null>(null);
 
   useEffect(() => {
     if (run && run.floor > 0) scoreRef.current(run.floor);
@@ -292,7 +292,7 @@ function CombatView({
   run: RunState;
   paused: boolean;
   selected: number | null;
-  drag: MutableRefObject<{ index: number; x: number; y: number } | null>;
+  drag: MutableRefObject<{ index: number; x: number; y: number; scrollTop: number } | null>;
   onSelect: (index: number | null) => void;
   onPlay: (index: number, enemyIndex: number) => void;
   onEnd: () => void;
@@ -372,17 +372,21 @@ function CombatView({
           const def = cardById(card.id);
           const cost = card.up ? def.costUp : def.cost;
           const alive = combat.enemies.filter((enemy) => enemy.hp > 0).length;
-          const release = (event: { clientX: number; clientY: number }) => {
+          const release = (event: { clientX: number; clientY: number; currentTarget: HTMLButtonElement }) => {
             const info = drag.current;
             drag.current = null;
             if (!info || info.index !== index) return;
-            const travel = Math.hypot(event.clientX - info.x, event.clientY - info.y);
+            const scroller = event.currentTarget.closest(".scroll-pad");
+            if (Math.abs((scroller?.scrollTop ?? 0) - info.scrollTop) > 4) return;
+            const dx = event.clientX - info.x;
+            const dy = event.clientY - info.y;
+            const travel = Math.hypot(dx, dy);
             const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-enemy]");
             if (hit && travel > 24) {
               tryPlay(index, Number(hit.getAttribute("data-enemy")));
               return;
             }
-            if (travel > 56) return;
+            if (Math.abs(dy) > 14 || travel > 28) return;
             if (def.target === "self" || alive <= 1) tryPlay(index, 0);
             else onSelect(selected === index ? null : index);
           };
@@ -394,10 +398,13 @@ function CombatView({
               aria-pressed={selected === index}
               className={`gb-card min-w-0 p-2 text-left disabled:opacity-40 ${card.up ? "on" : ""} ${selected === index ? "is-picked" : ""}`}
               onPointerDown={(event) => {
-                drag.current = { index, x: event.clientX, y: event.clientY };
+                const scroller = event.currentTarget.closest(".scroll-pad");
+                drag.current = { index, x: event.clientX, y: event.clientY, scrollTop: scroller?.scrollTop ?? 0 };
               }}
               onPointerUp={(event) => release(event)}
-              onPointerCancel={(event) => release(event)}
+              onPointerCancel={() => {
+                drag.current = null;
+              }}
             >
               <span className="flex items-center gap-1 text-xs font-bold text-ember">
                 <PixelIcon rows={def.type === "attack" ? INTENT.attack : def.type === "skill" ? INTENT.block : INTENT.buff} scale={2} />
