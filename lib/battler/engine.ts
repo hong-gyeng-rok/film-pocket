@@ -10,6 +10,7 @@ import {
 } from "@/lib/battler/content";
 import type {
   CardInst,
+  CharacterId,
   CombatState,
   Effect,
   EnemyState,
@@ -19,7 +20,6 @@ import type {
   ShopState,
   Unit,
 } from "@/lib/battler/types";
-import type { CharacterId } from "@/lib/battler/types";
 
 export function roll(run: RunState) {
   run.rng = (Math.imul(run.rng ^ (run.rng >>> 15), 0x45d9f3b) + 0x9e3779b9) >>> 0;
@@ -96,7 +96,7 @@ function buildAct(run: RunState, act: 1 | 2): MapNode[] {
   const byRow: MapNode[][] = [];
   const nodes: MapNode[] = [];
   for (let row = 0; row < rows; row += 1) {
-    const count = row === rows - 1 ? 1 : 2 + (Math.floor(roll(run) * 2));
+    const count = row === rows - 1 ? 1 : 2 + Math.floor(roll(run) * 2);
     const rowNodes: MapNode[] = [];
     for (let col = 0; col < count; col += 1) {
       const node: MapNode = {
@@ -154,6 +154,11 @@ export function reachable(run: RunState) {
   return map.filter((node) => current.edges.includes(node.id) && !node.cleared);
 }
 
+export function nextRowPreview(run: RunState, node: MapNode): MapNode[] {
+  const map = run.map.filter((item) => item.act === run.act);
+  return map.filter((item) => node.edges.includes(item.id));
+}
+
 export function enterNode(run: RunState, nodeId: string): RunState {
   const next = structuredClone(run);
   const node = next.map.find((item) => item.id === nodeId);
@@ -166,7 +171,7 @@ export function enterNode(run: RunState, nodeId: string): RunState {
     return next;
   }
   if (node.type === "shop") {
-    next.shop = makeShop(next);
+    next.shop = makeShop(next, false);
     next.phase = "shop";
     return next;
   }
@@ -223,6 +228,17 @@ function blankCombat(run: RunState): CombatState {
     exposure: 0,
     ferment: 0,
     attacked: false,
+    cardsThisTurn: 0,
+    attacksThisTurn: 0,
+    nextEnergy: 0,
+    nextAtkBonus: run.relics.includes("mirrorLens") ? 6 : 0,
+    blockPerTurn: 0,
+    retainPerTurn: 0,
+    pyreDamage: 0,
+    pyreBlock: 0,
+    comboDraw: 0,
+    comboBlock: 0,
+    amuletReady: run.relics.includes("amulet"),
     poisonOnHit: run.relics.includes("venom") ? 1 : 0,
     extraDraw: 0,
     selfHarm: 0,
@@ -241,11 +257,15 @@ function startPlayerTurn(run: RunState, opening: boolean) {
   const combat = run.combat;
   if (!combat) return;
   combat.player.block = 0;
-  combat.energy = combat.energyMax;
+  combat.energy = combat.energyMax + (combat.nextEnergy ?? 0);
+  combat.nextEnergy = 0;
   combat.attacked = false;
+  combat.cardsThisTurn = 0;
+  combat.attacksThisTurn = 0;
   combat.turn += 1;
   combat.exposure += combat.exposePerTurn;
   combat.ferment += combat.fermentPerTurn;
+  if ((combat.blockPerTurn ?? 0) > 0) gainBlock(combat, combat.blockPerTurn);
   if (!opening && combat.strPerTurn) combat.player.strength += combat.strPerTurn;
   if (!opening && combat.selfHarm) hurtPlayer(run, combat.selfHarm);
   if (combat.player.poison > 0) {
@@ -282,6 +302,7 @@ function drawCards(run: RunState, count: number) {
   const combat = run.combat;
   if (!combat) return;
   for (let i = 0; i < count; i += 1) {
+    if (combat.hand.length >= 10) break;
     if (!combat.draw.length) {
       combat.draw = shuffle(run, combat.discard);
       combat.discard = [];
@@ -295,6 +316,27 @@ function drawCards(run: RunState, count: number) {
 function gainBlock(combat: CombatState, amount: number) {
   const total = amount + combat.player.dex;
   combat.player.block += Math.max(0, total);
+}
+
+function exhaustCard(run: RunState, card: CardInst) {
+  const combat = run.combat;
+  if (!combat) return;
+  combat.exhaust.push(card);
+
+  // Occult passive: exhausting a card deals 4 to all enemies and grants 2 block
+  const omenDmg = (run.character === "occult" ? 4 : 0) + (combat.pyreDamage ?? 0);
+  const omenBlock =
+    (run.character === "occult" ? 2 : 0) +
+    (combat.pyreBlock ?? 0) +
+    (run.relics.includes("ashUrn") ? 3 : 0);
+
+  if (omenBlock > 0) gainBlock(combat, omenBlock);
+  if (omenDmg > 0) {
+    combat.enemies.forEach((enemy, idx) => {
+      if (enemy.hp > 0) dealDamage(run, idx, omenDmg, true);
+    });
+    combat.log.unshift(`징조 불꽃 ${omenDmg}`);
+  }
 }
 
 function dealDamage(run: RunState, enemyIndex: number, amount: number, raw = false) {
@@ -347,12 +389,23 @@ export function playCard(run: RunState, handIndex: number, enemyIndex = 0): RunS
   const next = structuredClone(run);
   const combat = next.combat;
   if (!combat) return run;
-  const card = combat.hand[handIndex];
+
+  // Splice card out of hand first so draw/addCard/exhaustRandom never shift its index
+  const [card] = combat.hand.splice(handIndex, 1);
   combat.energy -= cost;
-  if (def.type === "attack" && next.character === "photo" && combat.exposure >= 3) {
-    combat.exposure -= 3;
-    combat.bonusDamage += 8;
+  combat.cardsThisTurn = (combat.cardsThisTurn ?? 0) + 1;
+
+  if (def.type === "attack") {
+    if (next.character === "photo" && combat.exposure >= 3) {
+      combat.exposure -= 3;
+      combat.bonusDamage += 8;
+    }
+    if ((combat.nextAtkBonus ?? 0) > 0) {
+      combat.bonusDamage += combat.nextAtkBonus;
+      combat.nextAtkBonus = 0;
+    }
   }
+
   const effects = card.up ? def.up : def.effects;
   if (def.id === "macro" && combat.exposure >= 2) drawCards(next, 2);
   if (def.id === "darkroom") combat.exposePerTurn += card.up ? 2 : 1;
@@ -360,14 +413,32 @@ export function playCard(run: RunState, handIndex: number, enemyIndex = 0): RunS
   if (def.id === "distill") {
     dealDamage(next, livingIndex(combat, enemyIndex), combat.ferment + (card.up ? 4 : 0));
   }
-  const targets = def.target === "all"
-    ? combat.enemies.map((_, index) => index).filter((index) => combat.enemies[index].hp > 0)
-    : def.target === "enemy"
-      ? [livingIndex(combat, enemyIndex)]
-      : [-1];
-  for (const target of targets) applyEffects(next, effects, target);
+
+  const targets =
+    def.target === "all"
+      ? combat.enemies.map((_, index) => index).filter((index) => combat.enemies[index].hp > 0)
+      : def.target === "enemy"
+        ? [livingIndex(combat, enemyIndex)]
+        : [-1];
+
+  // For multi-target consumeExpose, compute once before applying to all targets
+  const consumeExposeEff = effects.find((eff) => eff.op === "consumeExpose");
+  let exposedBlast = 0;
+  if (consumeExposeEff && consumeExposeEff.op === "consumeExpose") {
+    exposedBlast = combat.exposure * consumeExposeEff.per;
+    combat.exposure = 0;
+  }
+
+  for (const target of targets) {
+    if (exposedBlast > 0 && target >= 0) {
+      dealDamage(next, target, exposedBlast);
+    }
+    applyEffects(next, effects, target);
+  }
   combat.bonusDamage = 0;
+
   if (def.type === "attack") {
+    combat.attacksThisTurn = (combat.attacksThisTurn ?? 0) + 1;
     if (next.character === "photo") combat.exposure += 1;
     if (next.character === "cat" && !combat.attacked) drawCards(next, 1);
     combat.attacked = true;
@@ -375,11 +446,33 @@ export function playCard(run: RunState, handIndex: number, enemyIndex = 0): RunS
       const enemy = combat.enemies[livingIndex(combat, enemyIndex)];
       if (enemy && enemy.hp > 0) enemy.poison += combat.poisonOnHit;
     }
+    if (next.relics.includes("emberStone") && combat.attacksThisTurn % 3 === 0) {
+      combat.player.strength += 1;
+      combat.log.unshift("불씨 돌: 힘 +1");
+    }
   }
-  combat.hand.splice(handIndex, 1);
+
+  // Combo triggers: every 3rd card in a turn (Shadow passive + WatchTower power)
+  if (combat.cardsThisTurn % 3 === 0) {
+    if (next.character === "shadow") {
+      gainBlock(combat, 4);
+      combat.nextAtkBonus = (combat.nextAtkBonus ?? 0) + 4;
+      combat.log.unshift("연쇄! 방어 +4 · 다음 공격 +4");
+    }
+    if ((combat.comboBlock ?? 0) > 0) gainBlock(combat, combat.comboBlock);
+    if ((combat.comboDraw ?? 0) > 0) drawCards(next, combat.comboDraw);
+  }
+
+  // Compass relic: 4th card in a turn grants +1 energy
+  if (combat.cardsThisTurn === 4 && next.relics.includes("compass")) {
+    combat.energy += 1;
+    combat.log.unshift("나침반: 에너지 +1");
+  }
+
   if (def.type === "power") combat.powers.push(card);
-  else if (def.exhaust || def.id === "wound") combat.exhaust.push(card);
+  else if (def.exhaust || def.id === "wound") exhaustCard(next, card);
   else combat.discard.push(card);
+
   next.stats.cardsPlayed += 1;
   combat.log.unshift(def.name);
   combat.log = combat.log.slice(0, 6);
@@ -406,6 +499,31 @@ function applyEffects(run: RunState, effects: Effect[], enemyIndex: number) {
       const enemy = combat.enemies[enemyIndex];
       if (enemy && enemy.hp > 0 && enemy.hp * 2 <= enemy.max) dealDamage(run, enemyIndex, effect.n);
     }
+    if (effect.op === "blockDamage") {
+      const dmg = Math.floor(combat.player.block * effect.ratio);
+      if (dmg > 0) dealDamage(run, enemyIndex, dmg);
+    }
+    if (effect.op === "ambush") {
+      const mult = (combat.cardsThisTurn ?? 1) >= 3 ? 2 : 1;
+      dealDamage(run, enemyIndex, effect.n * mult);
+    }
+    if (effect.op === "comboHits") {
+      const count = Math.max(1, combat.cardsThisTurn ?? 1);
+      for (let i = 0; i < count; i += 1) dealDamage(run, enemyIndex, effect.d);
+    }
+    if (effect.op === "exploit") {
+      const enemy = combat.enemies[enemyIndex];
+      if (enemy && (enemy.vuln > 0 || enemy.weak > 0)) {
+        combat.energy += effect.energy;
+        drawCards(run, effect.draw);
+      }
+    }
+    if (effect.op === "doublePoison" && combat.enemies[enemyIndex]) {
+      combat.enemies[enemyIndex].poison *= 2;
+    }
+    if (effect.op === "doubleFerment") {
+      combat.ferment *= 2;
+    }
     if (effect.op === "block") gainBlock(combat, effect.n);
     if (effect.op === "draw" && effect.n > 0) drawCards(run, effect.n);
     if (effect.op === "strength") combat.player.strength += effect.n;
@@ -417,6 +535,8 @@ function applyEffects(run: RunState, effects: Effect[], enemyIndex: number) {
     }
     if (effect.op === "poison" && combat.enemies[enemyIndex]) combat.enemies[enemyIndex].poison += effect.n;
     if (effect.op === "energy") combat.energy += effect.n;
+    if (effect.op === "nextEnergy") combat.nextEnergy = (combat.nextEnergy ?? 0) + effect.n;
+    if (effect.op === "nextAtk") combat.nextAtkBonus = (combat.nextAtkBonus ?? 0) + effect.n;
     if (effect.op === "heal") {
       const healed = Math.min(effect.n, run.max - combat.player.hp);
       combat.player.hp += healed;
@@ -426,11 +546,37 @@ function applyEffects(run: RunState, effects: Effect[], enemyIndex: number) {
     if (effect.op === "thorns") combat.player.thorns += effect.n;
     if (effect.op === "expose") combat.exposure += effect.n;
     if (effect.op === "ferment") combat.ferment += effect.n;
+    if (effect.op === "addCard") {
+      for (let i = 0; i < effect.count; i += 1) {
+        const created = makeCard(run, effect.id);
+        if (effect.to === "hand" && combat.hand.length < 10) combat.hand.push(created);
+        else combat.discard.push(created);
+      }
+    }
+    if (effect.op === "exhaustRandom") {
+      for (let i = 0; i < effect.count && combat.hand.length > 0; i += 1) {
+        // Prioritize exhausting "wound" first, otherwise exhaust the first card in hand
+        let targetIdx = combat.hand.findIndex((c) => c.id === "wound");
+        if (targetIdx < 0) targetIdx = 0;
+        const [burned] = combat.hand.splice(targetIdx, 1);
+        exhaustCard(run, burned);
+      }
+    }
     if (effect.op === "powerStr") combat.strPerTurn += effect.n;
     if (effect.op === "powerDraw") combat.extraDraw += effect.n;
     if (effect.op === "powerPoison") combat.poisonOnHit += effect.n;
     if (effect.op === "powerEnergy") combat.energyMax += effect.n;
     if (effect.op === "powerHarm") combat.selfHarm += effect.n;
+    if (effect.op === "powerBlock") combat.blockPerTurn = (combat.blockPerTurn ?? 0) + effect.n;
+    if (effect.op === "powerRetain") combat.retainPerTurn = (combat.retainPerTurn ?? 0) + effect.n;
+    if (effect.op === "powerPyre") {
+      combat.pyreDamage = (combat.pyreDamage ?? 0) + effect.dmg;
+      combat.pyreBlock = (combat.pyreBlock ?? 0) + effect.block;
+    }
+    if (effect.op === "powerCombo") {
+      combat.comboDraw = (combat.comboDraw ?? 0) + effect.draw;
+      combat.comboBlock = (combat.comboBlock ?? 0) + effect.block;
+    }
   }
 }
 
@@ -439,8 +585,31 @@ export function endTurn(run: RunState): RunState {
   const next = structuredClone(run);
   const combat = next.combat;
   if (!combat) return run;
-  combat.discard.push(...combat.hand);
-  combat.hand = [];
+
+  // Clock passive: carry over up to 2 unspent energy to next turn
+  if (next.character === "clock" && combat.energy > 0) {
+    const carried = Math.min(2, combat.energy);
+    combat.nextEnergy = (combat.nextEnergy ?? 0) + carried;
+    combat.log.unshift(`태엽 충전 +${carried}`);
+  }
+
+  // Retain mechanic: keep retain cards + up to retainPerTurn/hourglass cards in hand
+  const kept: CardInst[] = [];
+  const candidates: CardInst[] = [];
+  for (const item of combat.hand) {
+    if (cardById(item.id).retain) kept.push(item);
+    else candidates.push(item);
+  }
+  const extraRetain = (combat.retainPerTurn ?? 0) + (next.relics.includes("hourglass") ? 1 : 0);
+  for (const item of candidates) {
+    if (extraRetain > 0 && kept.length < candidates.length && kept.filter((c) => !cardById(c.id).retain).length < extraRetain) {
+      kept.push(item);
+    } else {
+      combat.discard.push(item);
+    }
+  }
+  combat.hand = kept;
+
   combat.player.weak = Math.max(0, combat.player.weak - 1);
   combat.player.vuln = Math.max(0, combat.player.vuln - 1);
   for (const enemy of combat.enemies) {
@@ -451,6 +620,7 @@ export function endTurn(run: RunState): RunState {
       next.stats.damage += enemy.poison;
       enemy.poison = Math.max(0, enemy.poison - 1);
     }
+    if (enemy.hp <= 0) continue;
     const def = ENEMY_MAP[enemy.defId];
     if (!enemy.phased && def.phase2 && enemy.hp * 2 <= enemy.max) {
       enemy.phased = true;
@@ -467,9 +637,17 @@ export function endTurn(run: RunState): RunState {
       }
     }
     if (step.block) enemy.block += step.block;
-    if (step.weak) combat.player.weak += step.weak;
-    if (step.vuln) combat.player.vuln += step.vuln;
-    if (step.poison) combat.player.poison += step.poison;
+    if (step.weak || step.vuln || step.poison) {
+      if (combat.amuletReady) {
+        combat.amuletReady = false;
+        gainBlock(combat, 6);
+        combat.log.unshift("액막이 부적이 디버프를 막았습니다");
+      } else {
+        if (step.weak) combat.player.weak += step.weak;
+        if (step.vuln) combat.player.vuln += step.vuln;
+        if (step.poison) combat.player.poison += step.poison;
+      }
+    }
     if (step.strength) enemy.strength += step.strength;
     enemy.intent += 1;
     enemy.weak = Math.max(0, enemy.weak - 1);
@@ -503,17 +681,21 @@ function winCombat(run: RunState): RunState {
     run.hp = Math.min(run.max, run.hp + 3);
     run.stats.healed += 3;
   }
+  if ((kind === "elite" || kind === "boss") && run.relics.includes("goldTooth")) {
+    run.max += 4;
+    run.hp += 4;
+  }
   const pool = cardsFor(run.character);
   run.rewardCards = [];
   const bag = shuffle(run, pool);
   for (const item of bag) {
     if (run.rewardCards.length >= 3) break;
-    const chance = item.rarity === "rare" ? 0.12 : item.rarity === "uncommon" ? 0.38 : 0.7;
+    const chance = item.rarity === "rare" ? 0.14 : item.rarity === "uncommon" ? 0.42 : 0.7;
     if (roll(run) < chance || item.rarity === "common") run.rewardCards.push(item.id);
   }
   while (run.rewardCards.length < 3) run.rewardCards.push(pick(run, pool).id);
   run.rewardRelic = kind === "elite" || kind === "boss" ? unusedRelic(run) : null;
-  run.rewardPotion = roll(run) < 0.35 ? pick(run, POTIONS).id : null;
+  run.rewardPotion = roll(run) < 0.38 ? pick(run, POTIONS).id : null;
   run.combat = null;
   run.phase = "reward";
   run.note = `골드 ${gold}을 얻었습니다.`;
@@ -589,7 +771,7 @@ function finishNode(run: RunState) {
 export function restHeal(run: RunState) {
   const next = structuredClone(run);
   const ratio = next.ascension >= 4 ? 0.22 : 0.32;
-  const bonus = next.relics.includes("bun") ? 8 : 0;
+  const bonus = (next.relics.includes("bun") ? 8 : 0) + (next.relics.includes("coupon") ? 4 : 0);
   const healed = Math.min(next.max - next.hp, Math.round(next.max * ratio) + bonus);
   next.hp += healed;
   next.stats.healed += healed;
@@ -606,11 +788,34 @@ export function restUpgrade(run: RunState, uid: number) {
   return finishNode(next);
 }
 
+export function restTrain(run: RunState) {
+  const next = structuredClone(run);
+  next.max += 5;
+  next.hp += 5;
+  next.note = "단련 완료 · 최대 체력 +5";
+  return finishNode(next);
+}
+
+export function restPurge(run: RunState, uid: number) {
+  const next = structuredClone(run);
+  if (next.deck.length <= 5) return run;
+  const idx = next.deck.findIndex((item) => item.uid === uid);
+  if (idx < 0) return run;
+  const removed = next.deck.splice(idx, 1)[0];
+  next.note = `${cardById(removed.id).name} 정화(제거)`;
+  return finishNode(next);
+}
+
 function priceOf(run: RunState, base: number) {
   return Math.max(1, Math.round(base * (run.relics.includes("wallet") ? 0.85 : 1)));
 }
 
-function makeShop(run: RunState): ShopState {
+function removePriceOf(run: RunState) {
+  const discount = run.relics.includes("coupon") ? 20 : 0;
+  return priceOf(run, Math.max(15, 70 + run.removes * 25 - discount));
+}
+
+function makeShop(run: RunState, rerolled: boolean): ShopState {
   const cards = shuffle(run, cardsFor(run.character)).slice(0, 5).map((item) => ({
     id: item.id,
     price: priceOf(run, item.rarity === "rare" ? 120 : item.rarity === "uncommon" ? 75 : 50),
@@ -620,7 +825,15 @@ function makeShop(run: RunState): ShopState {
     price: priceOf(run, 155),
   }));
   const potions = shuffle(run, POTIONS).slice(0, 2).map((item) => ({ id: item.id, price: priceOf(run, 48) }));
-  return { cards, relics, potions, removePrice: priceOf(run, 70 + run.removes * 25) };
+  return {
+    cards,
+    relics,
+    potions,
+    removePrice: removePriceOf(run),
+    upgradePrice: priceOf(run, 60),
+    rerollPrice: priceOf(run, 35),
+    rerolled,
+  };
 }
 
 export function buyCard(run: RunState, index: number) {
@@ -662,7 +875,29 @@ export function removeCard(run: RunState, uid: number) {
   next.gold -= next.shop.removePrice;
   next.deck.splice(index, 1);
   next.removes += 1;
-  next.shop.removePrice = priceOf(next, 70 + next.removes * 25);
+  next.shop.removePrice = removePriceOf(next);
+  return next;
+}
+
+export function shopUpgrade(run: RunState, uid: number) {
+  const next = structuredClone(run);
+  const price = next.shop?.upgradePrice ?? priceOf(next, 60);
+  if (!next.shop || next.gold < price) return run;
+  const card = next.deck.find((item) => item.uid === uid);
+  if (!card || card.up || card.id === "wound") return run;
+  next.gold -= price;
+  card.up = true;
+  next.shop.upgradePrice = priceOf(next, 85);
+  return next;
+}
+
+export function rerollShop(run: RunState) {
+  const next = structuredClone(run);
+  if (!next.shop || next.shop.rerolled) return run;
+  const price = next.shop.rerollPrice ?? priceOf(next, 35);
+  if (next.gold < price) return run;
+  next.gold -= price;
+  next.shop = makeShop(next, true);
   return next;
 }
 
@@ -670,51 +905,99 @@ export function leaveShop(run: RunState) {
   return finishNode(structuredClone(run));
 }
 
-export function chooseEvent(run: RunState, choice: 0 | 1) {
+function upgradeRandomCard(run: RunState, count = 1) {
+  for (let i = 0; i < count; i += 1) {
+    const candidates = run.deck.filter((item) => !item.up && item.id !== "wound");
+    if (!candidates.length) break;
+    pick(run, candidates).up = true;
+  }
+}
+
+function removeWeakestCard(run: RunState) {
+  if (run.deck.length <= 5) return;
+  const idx =
+    run.deck.findIndex((c) => c.id === "wound") >= 0
+      ? run.deck.findIndex((c) => c.id === "wound")
+      : run.deck.findIndex((c) => c.id === "strike" || c.id === "scratch") >= 0
+        ? run.deck.findIndex((c) => c.id === "strike" || c.id === "scratch")
+        : 0;
+  if (idx >= 0) run.deck.splice(idx, 1);
+}
+
+function grantRandomPotion(run: RunState) {
+  const slot = run.potions.findIndex((item) => item == null);
+  if (slot >= 0) run.potions[slot] = pick(run, POTIONS).id;
+}
+
+function grantRandomRelic(run: RunState) {
+  const relic = unusedRelic(run);
+  if (relic) gainRelic(run, relic);
+  else run.gold += 40;
+}
+
+export function chooseEvent(run: RunState, choice: 0 | 1 | 2) {
   const next = structuredClone(run);
   const id = next.eventId;
-  if (choice === 0 && id === "alley") {
-    next.hp = Math.max(1, next.hp - 6);
-    next.gold += 30;
-  } else if (choice === 1 && id === "alley") {
-    next.hp = Math.min(next.max, next.hp + 8);
-  } else if (choice === 0 && id === "film") {
-    next.deck.push(makeCard(next, pick(next, cardsFor(next.character)).id));
-  } else if (choice === 1 && id === "film") {
-    next.gold += 20;
-  } else if (choice === 0 && id === "jar") {
-    next.hp = Math.min(next.max, next.hp + 10);
-    next.deck.push(makeCard(next, "wound"));
-  } else if (choice === 1 && id === "jar") {
-    next.gold += 15;
-  } else if (choice === 0 && id === "cat") {
-    if (next.gold >= 25) {
-      next.gold -= 25;
-      next.hp = Math.min(next.max, next.hp + 12);
-    }
-  } else if (choice === 0 && id === "neon") {
-    const card = next.deck.find((item) => !item.up && item.id !== "wound");
-    if (card) card.up = true;
-  } else if (choice === 1 && id === "neon") {
-    next.max += 4;
-    next.hp += 4;
-  } else if (choice === 0 && id === "debt") {
-    next.gold = Math.max(0, next.gold - 40);
-    next.deck.push(makeCard(next, "focus"));
-  } else if (choice === 1 && id === "debt") {
-    next.hp = Math.max(1, next.hp - 8);
-    next.gold += 25;
-  } else if (choice === 0 && id === "shrine") {
-    const slot = next.potions.findIndex((item) => item == null);
-    if (slot >= 0) next.potions[slot] = pick(next, POTIONS).id;
-  } else if (choice === 1 && id === "shrine") {
-    next.hp = Math.min(next.max, next.hp + 9);
-  } else if (choice === 0 && id === "camera") {
-    const rares = cardsFor(next.character).filter((item) => item.rarity === "rare");
-    next.deck.push(makeCard(next, pick(next, rares).id));
-  } else if (choice === 1 && id === "camera") {
-    next.gold += 35;
+  const rares = cardsFor(next.character).filter((item) => item.rarity === "rare");
+
+  if (id === "alley") {
+    if (choice === 0) { next.hp = Math.max(1, next.hp - 6); next.gold += 35; }
+    else if (choice === 1) next.hp = Math.min(next.max, next.hp + 8);
+    else grantRandomPotion(next);
+  } else if (id === "film") {
+    if (choice === 0) next.deck.push(makeCard(next, pick(next, cardsFor(next.character)).id));
+    else if (choice === 1) next.gold += 22;
+    else { next.hp = Math.max(1, next.hp - 4); upgradeRandomCard(next, 1); }
+  } else if (id === "jar") {
+    if (choice === 0) { next.hp = Math.min(next.max, next.hp + 12); next.deck.push(makeCard(next, "wound")); }
+    else if (choice === 1) next.gold += 18;
+    else removeWeakestCard(next);
+  } else if (id === "cat") {
+    if (choice === 0 && next.gold >= 25) { next.gold -= 25; next.hp = Math.min(next.max, next.hp + 14); }
+    else if (choice === 1) next.gold += 10;
+    else if (choice === 2 && next.gold >= 45) { next.gold -= 45; grantRandomRelic(next); }
+  } else if (id === "neon") {
+    if (choice === 0) upgradeRandomCard(next, 1);
+    else if (choice === 1) { next.max += 5; next.hp += 5; }
+    else { next.hp = Math.max(1, next.hp - 7); next.deck.push(makeCard(next, pick(next, rares).id)); }
+  } else if (id === "debt") {
+    if (choice === 0) { next.gold = Math.max(0, next.gold - 40); next.deck.push(makeCard(next, "focus")); }
+    else if (choice === 1) { next.hp = Math.max(1, next.hp - 8); next.gold += 30; }
+    else removeWeakestCard(next);
+  } else if (id === "shrine") {
+    if (choice === 0) grantRandomPotion(next);
+    else if (choice === 1) next.hp = Math.min(next.max, next.hp + 10);
+    else if (next.gold >= 20) { next.gold -= 20; upgradeRandomCard(next, 2); }
+  } else if (id === "camera") {
+    if (choice === 0) next.deck.push(makeCard(next, pick(next, rares).id));
+    else if (choice === 1) next.gold += 35;
+    else { next.hp = Math.max(1, next.hp - 6); grantRandomRelic(next); }
+  } else if (id === "pawnshop") {
+    if (choice === 0) { removeWeakestCard(next); next.gold += 40; }
+    else if (choice === 1 && next.gold >= 55) { next.gold -= 55; grantRandomRelic(next); }
+    else next.hp = Math.min(next.max, next.hp + 5);
+  } else if (id === "clockmaker") {
+    if (choice === 0) { upgradeRandomCard(next, 1); next.gold += 15; }
+    else if (choice === 1) next.deck.push(makeCard(next, "reserve"));
+    else next.hp = Math.min(next.max, next.hp + 10);
+  } else if (id === "alleyDuel") {
+    if (choice === 0) { next.hp = Math.max(1, next.hp - 9); grantRandomRelic(next); next.gold += 25; }
+    else if (choice === 1) upgradeRandomCard(next, 1);
+    else grantRandomPotion(next);
+  } else if (id === "fortune") {
+    if (choice === 0) { removeWeakestCard(next); next.hp = Math.min(next.max, next.hp + 6); }
+    else if (choice === 1 && next.gold >= 30) { next.gold -= 30; next.deck.push(makeCard(next, pick(next, rares).id, true)); }
+    else if (choice === 2 && next.gold >= 20) { next.gold -= 20; grantRandomPotion(next); next.max += 3; next.hp += 3; }
+  } else if (id === "darkAltar") {
+    if (choice === 0) { next.hp = Math.max(1, next.hp - 10); grantRandomRelic(next); }
+    else if (choice === 1 && next.gold >= 35) { next.gold -= 35; next.max += 8; next.hp += 8; }
+    else next.gold += 20;
+  } else if (id === "lostBag") {
+    if (choice === 0) { grantRandomPotion(next); next.hp = Math.min(next.max, next.hp + 5); }
+    else if (choice === 1) next.gold += 40;
+    else { next.deck.push(makeCard(next, pick(next, cardsFor(next.character)).id)); upgradeRandomCard(next, 1); }
   }
+
   return finishNode(next);
 }
 
@@ -763,6 +1046,24 @@ export function drinkPotion(run: RunState, slot: number, enemyIndex = 0): RunSta
   }
   if (id === "energy") next.combat.energy += 2;
   if (id === "draw") drawCards(next, 3);
+  if (id === "cleanse") {
+    next.combat.player.weak = 0;
+    next.combat.player.vuln = 0;
+    next.combat.player.poison = 0;
+    gainBlock(next.combat, 8);
+  }
+  if (id === "catalystPot") {
+    const enemy = next.combat.enemies[livingIndex(next.combat, enemyIndex)];
+    if (enemy) enemy.poison *= 2;
+  }
+  if (id === "fury") {
+    next.combat.player.strength += 3;
+    drawCards(next, 2);
+  }
+  if (id === "armor") {
+    next.combat.player.dex += 2;
+    gainBlock(next.combat, 10);
+  }
   if (next.combat.enemies.every((enemy) => enemy.hp <= 0)) return winCombat(next);
   return next;
 }

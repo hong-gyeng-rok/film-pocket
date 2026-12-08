@@ -93,7 +93,7 @@ function chooseNode(run: RunState) {
   return nodes[0];
 }
 
-export function simulateRun(character: "photo" | "brew" | "cat", seed: number, ascension = 0) {
+export function simulateRun(character: RunState["character"], seed: number, ascension = 0) {
   let run = createRun(character, ascension, seed);
   let steps = 0;
   while (run.phase !== "win" && run.phase !== "dead" && steps < 250) {

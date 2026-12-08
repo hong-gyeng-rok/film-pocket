@@ -1,4 +1,4 @@
-export type CharacterId = "photo" | "brew" | "cat";
+export type CharacterId = "photo" | "brew" | "clock" | "occult" | "shadow" | "cat";
 export type CardType = "attack" | "skill" | "power";
 export type Rarity = "common" | "uncommon" | "rare";
 export type Target = "enemy" | "all" | "self";
@@ -25,7 +25,22 @@ export type Effect =
   | { op: "powerPoison"; n: number }
   | { op: "powerEnergy"; n: number }
   | { op: "powerHarm"; n: number }
-  | { op: "execute"; n: number };
+  | { op: "execute"; n: number }
+  | { op: "nextEnergy"; n: number }
+  | { op: "nextAtk"; n: number }
+  | { op: "blockDamage"; ratio: number }
+  | { op: "doublePoison" }
+  | { op: "doubleFerment" }
+  | { op: "consumeExpose"; per: number }
+  | { op: "comboHits"; d: number }
+  | { op: "ambush"; n: number }
+  | { op: "exploit"; energy: number; draw: number }
+  | { op: "addCard"; id: string; count: number; to: "hand" | "discard" }
+  | { op: "exhaustRandom"; count: number }
+  | { op: "powerBlock"; n: number }
+  | { op: "powerRetain"; n: number }
+  | { op: "powerPyre"; dmg: number; block: number }
+  | { op: "powerCombo"; draw: number; block: number };
 
 export type CardDef = {
   id: string;
@@ -39,6 +54,8 @@ export type CardDef = {
   textUp: string;
   character?: CharacterId;
   exhaust?: boolean;
+  retain?: boolean;
+  token?: boolean;
   effects: Effect[];
   up: Effect[];
 };
@@ -97,6 +114,17 @@ export type CombatState = {
   exposure: number;
   ferment: number;
   attacked: boolean;
+  cardsThisTurn: number;
+  attacksThisTurn: number;
+  nextEnergy: number;
+  nextAtkBonus: number;
+  blockPerTurn: number;
+  retainPerTurn: number;
+  pyreDamage: number;
+  pyreBlock: number;
+  comboDraw: number;
+  comboBlock: number;
+  amuletReady: boolean;
   poisonOnHit: number;
   extraDraw: number;
   selfHarm: number;
@@ -127,6 +155,9 @@ export type ShopState = {
   relics: ShopOffer[];
   potions: ShopOffer[];
   removePrice: number;
+  upgradePrice?: number;
+  rerollPrice?: number;
+  rerolled?: boolean;
 };
 
 export type RunStats = {

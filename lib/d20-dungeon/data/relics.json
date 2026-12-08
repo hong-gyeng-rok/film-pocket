@@ -1,100 +1,170 @@
 [
   {
     "id": "iron_gauntlet",
-    "name": "강철 건틀릿",
-    "description": "모든 STR 판정에 +2 보정을 얻습니다.",
+    "name": "오거 힘의 건틀릿",
+    "description": "모든 STR 판정과 내성에 +2 보정을 얻습니다.",
     "effectType": "stat_bonus_str",
     "value": 2
   },
   {
     "id": "shadow_boots",
-    "name": "그림자 장화",
-    "description": "모든 DEX 판정에 +2 보정을 얻습니다.",
+    "name": "엘프의 그림자 장화",
+    "description": "모든 DEX 판정과 내성에 +2 보정을 얻습니다.",
     "effectType": "stat_bonus_dex",
     "value": 2
   },
   {
+    "id": "vital_amulet",
+    "name": "건강의 아뮬렛",
+    "description": "모든 CON 판정과 내성에 +2 보정을 얻고 최대 HP +4.",
+    "effectType": "stat_bonus_con",
+    "value": 2
+  },
+  {
     "id": "arcane_monocle",
-    "name": "비전 단안경",
-    "description": "모든 INT 판정에 +2 보정을 얻습니다.",
+    "name": "지성의 머리띠",
+    "description": "모든 INT 판정과 내성에 +2 보정을 얻습니다.",
     "effectType": "stat_bonus_int",
     "value": 2
   },
   {
+    "id": "owl_pendant",
+    "name": "올빼미 지혜 펜던트",
+    "description": "모든 WIS 판정과 내성에 +2 보정을 얻습니다.",
+    "effectType": "stat_bonus_wis",
+    "value": 2
+  },
+  {
+    "id": "silver_lute_pin",
+    "name": "은빛 매혹 브로치",
+    "description": "모든 CHA 판정과 내성에 +2 보정을 얻습니다.",
+    "effectType": "stat_bonus_cha",
+    "value": 2
+  },
+  {
+    "id": "cloak_of_protection",
+    "name": "보호의 망토",
+    "description": "모든 내성 굴림(Save)에 +2 보정 및 실패 피해 -1.",
+    "effectType": "save_bonus",
+    "value": 2
+  },
+  {
+    "id": "ring_of_evasion",
+    "name": "회피의 반지",
+    "description": "모든 내성 굴림(Save)에 유리(Advantage, 2d20 높은 값)를 얻습니다.",
+    "effectType": "adv_save",
+    "value": 1
+  },
+  {
+    "id": "warrior_banner",
+    "name": "선봉의 문장",
+    "description": "모든 전투 판정(Combat)에 유리(Advantage)를 얻습니다.",
+    "effectType": "adv_combat",
+    "value": 1
+  },
+  {
+    "id": "eye_of_insight",
+    "name": "통찰의 수정구",
+    "description": "모든 기술 판정(Check)에 +1 보정 및 획득 시 영감 +1.",
+    "effectType": "check_bonus",
+    "value": 1
+  },
+  {
     "id": "loaded_die",
-    "name": "납 채운 주사위",
+    "name": "점술사의 운명 주사위",
     "description": "주사위 눈금이 5 미만이면 최소 5로 보정합니다.",
     "effectType": "roll_floor",
     "value": 5
   },
   {
     "id": "keen_lens",
-    "name": "예리한 렌즈",
+    "name": "예리한 룬 칼날",
     "description": "자연 19와 20 모두 대성공(크리티컬)으로 판정합니다.",
     "effectType": "crit_range",
     "value": 19
   },
   {
     "id": "lucky_clover",
-    "name": "네잎 필름",
-    "description": "자연 1(대실패)을 자동으로 2로 바꿔 보정 토큰을 쓸 수 있게 합니다.",
+    "name": "하플링의 행운 부적",
+    "description": "자연 1(대실패)을 자동으로 2로 바꿔 자동 보정을 쓸 수 있게 합니다.",
     "effectType": "fumble_guard",
     "value": 1
   },
   {
     "id": "focus_spool",
-    "name": "충전 스풀",
-    "description": "획득 시 보정 +2. 이후 3개 층을 오를 때마다 보정 +1 충전.",
+    "name": "영감의 진주",
+    "description": "획득 시 영감(자동보정) +2. 이후 3개 층마다 영감 +1 충전.",
     "effectType": "boost_spool",
     "value": 2
   },
   {
     "id": "focus_prism",
-    "name": "초점 프리즘",
-    "description": "보정(+3) 토큰의 효과가 +5로 강화됩니다.",
+    "name": "축복의 성배",
+    "description": "자동 보정(영감) 효과가 +2 추가 강화됩니다.",
     "effectType": "boost_power",
     "value": 2
   },
   {
+    "id": "pearl_of_power",
+    "name": "마력의 진주",
+    "description": "획득 시 주문 슬롯/기교 최대치 +1 및 즉시 1 회복.",
+    "effectType": "slot_bonus",
+    "value": 1
+  },
+  {
+    "id": "periapt_of_wound",
+    "name": "치유의 호신부",
+    "description": "획득 시 히트 다이스 최대치 +1 & 즉시 +1, 짧은 휴식 회복량 +4.",
+    "effectType": "rest_bonus",
+    "value": 4
+  },
+  {
+    "id": "phoenix_feather",
+    "name": "불사조의 깃털",
+    "description": "죽음 내성(Death Save) 기회를 +1회 추가로 얻습니다.",
+    "effectType": "death_save_bonus",
+    "value": 1
+  },
+  {
     "id": "merchant_scale",
-    "name": "상인의 저울",
+    "name": "길드 상인의 저울",
     "description": "보유 골드 40G마다 모든 주사위 판정 +1 (최대 +3).",
     "effectType": "gold_mod",
     "value": 40
   },
   {
     "id": "vampire_fang",
-    "name": "흡혈 송곳니",
+    "name": "흡혈의 반지",
     "description": "주사위 판정에 성공할 때마다 HP를 2 회복합니다.",
     "effectType": "heal_on_success",
     "value": 2
   },
   {
     "id": "stone_charm",
-    "name": "돌부적",
+    "name": "아다만틴 방패 조각",
     "description": "판정 실패로 받는 HP 피해를 2 줄입니다 (최소 1).",
     "effectType": "damage_reduce",
     "value": 2
   },
   {
     "id": "giant_slayer",
-    "name": "거인 사냥꾼",
-    "description": "DC 14 이상의 고난도 판정에 +2 보정을 얻습니다.",
+    "name": "드래곤 슬레이어의 인장",
+    "description": "DC 15 이상의 고난도 판정에 +2 보정을 얻습니다.",
     "effectType": "high_dc_bonus",
     "value": 2
   },
   {
     "id": "golden_magnet",
-    "name": "황금 자석",
+    "name": "탐욕의 미믹 이빨",
     "description": "주사위 판정에 성공할 때마다 골드를 12G 더 얻습니다.",
     "effectType": "gold_on_success",
     "value": 12
   },
   {
     "id": "heart_vessel",
-    "name": "심장 용기",
-    "description": "획득 시 최대 HP +6 및 현재 HP +6을 즉시 회복합니다.",
+    "name": "거인의 활력 용기",
+    "description": "획득 시 최대 HP +8 및 현재 HP +8을 즉시 회복합니다.",
     "effectType": "max_hp_bonus",
-    "value": 6
+    "value": 8
   }
 ]

@@ -5,30 +5,43 @@ import { PlayControlSlot } from "@/components/play-controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { useLatest } from "@/lib/use-latest";
 import { ENEMY, INTENT, intentKind } from "@/lib/glyphs";
-import { CHARACTERS, EVENTS, KEYWORDS, NODE_LABEL, POTIONS, RELICS, cardById } from "@/lib/battler/content";
+import {
+  CHARACTERS,
+  EVENTS,
+  KEYWORDS,
+  NODE_LABEL,
+  POTIONS,
+  RELICS,
+  cardById,
+} from "@/lib/battler/content";
 import {
   buyCard,
   buyPotion,
   buyRelic,
   chooseEvent,
   createRun,
+  drinkPotion,
   emptyMeta,
   endTurn,
   enterNode,
   incomingDamage,
   intentOf,
   leaveShop,
+  nextRowPreview,
   playCard,
   reachable,
   removeCard,
+  rerollShop,
   restHeal,
+  restPurge,
+  restTrain,
   restUpgrade,
+  shopUpgrade,
   skipRewards,
   takeRewardCard,
   takeRewardPotion,
   takeRewardRelic,
   takeTreasure,
-  drinkPotion,
 } from "@/lib/battler/engine";
 import type { CharacterId, MetaState, RunState } from "@/lib/battler/types";
 import { fx } from "@/lib/feedback";
@@ -38,7 +51,7 @@ import { useSave } from "@/lib/use-save";
 import type { GameProps } from "@/lib/types";
 
 type FloatText = { id: number; text: string; x: number; y: number };
-type Pile = "deck" | "draw" | "discard" | "words" | "relics" | null;
+type Pile = "deck" | "draw" | "discard" | "exhaust" | "words" | "relics" | null;
 
 export function BattlerGame({ paused, onScore }: GameProps) {
   const save = useSave();
@@ -50,6 +63,7 @@ export function BattlerGame({ paused, onScore }: GameProps) {
   const [ascension, setAscension] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [pile, setPile] = useState<Pile>(null);
+  const [restTab, setRestTab] = useState<"upgrade" | "purge">("upgrade");
   const [shake, setShake] = useState(false);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const floatId = useRef(0);
@@ -100,7 +114,7 @@ export function BattlerGame({ paused, onScore }: GameProps) {
       <div className="scroll-pad">
         <p className="text-xs font-bold tracking-[0.16em] text-accent">카드원정</p>
         <h2 className="text-2xl font-black">누구로 내려갈까요</h2>
-        <p className="text-sm text-dim">두 막, 갈림길, 상점과 유물. 중간에 나가도 이 판은 남습니다.</p>
+        <p className="text-sm text-dim">두 막, 갈림길, 보존·소멸·연쇄 콤보, 상점과 유물. 중간에 나가도 이 판은 남습니다.</p>
         <div className="flex flex-col gap-2">
           {CHARACTERS.filter((item) => item.id !== "cat" || meta.cat).map((item) => (
             <button
@@ -111,13 +125,15 @@ export function BattlerGame({ paused, onScore }: GameProps) {
               onClick={() => setHero(item.id)}
             >
               <span>
-                <span className="block">{hero === item.id ? "▶ " : ""}{item.name}</span>
+                <span className="block">
+                  {hero === item.id ? "▶ " : ""}{item.name} <span className="text-xs text-ember">HP {item.max}</span>
+                </span>
                 <span className="text-xs font-medium text-dim">{item.blurb} {item.mechanic}</span>
               </span>
             </button>
           ))}
         </div>
-        {!meta.cat ? <p className="text-xs text-dim">한 번 깨면 골목냥이 열립니다.</p> : null}
+        {!meta.cat ? <p className="text-xs text-dim">한 번 깨면 6번째 직업 골목냥이 열립니다.</p> : null}
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: meta.ascensionUnlocked + 1 }, (_, level) => (
             <button key={level} type="button" className={ascension === level ? "film-btn" : "film-btn ghost"} onClick={() => setAscension(level)}>
@@ -137,6 +153,8 @@ export function BattlerGame({ paused, onScore }: GameProps) {
     );
   }
 
+  const heroDef = CHARACTERS.find((c) => c.id === run.character) ?? CHARACTERS[0];
+
   const play = (index: number, enemyIndex: number) => {
     const before = run.hp;
     const next = playCard(run, index, enemyIndex);
@@ -155,7 +173,7 @@ export function BattlerGame({ paused, onScore }: GameProps) {
     <div className={`scroll-pad ${shake ? "translate-x-1" : ""}`} style={{ transition: "transform 80ms" }}>
       <style>{`@keyframes filmFloat{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-26px)}}`}</style>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-bold text-ember">{run.act}막 · {run.floor}층</p>
+        <p className="text-sm font-bold text-ember">{run.act}막 · {run.floor}층 ({heroDef.name})</p>
         <p className="text-sm font-bold">체력 {Math.max(0, run.hp)}/{run.max}</p>
         <p className="text-sm font-bold text-ember">{run.gold}원</p>
       </div>
@@ -197,12 +215,17 @@ export function BattlerGame({ paused, onScore }: GameProps) {
       {run.phase === "reward" ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-xl font-black">전리품</h2>
-          {run.rewardCards.map((id) => (
-            <button key={id} type="button" className="choice" onClick={() => commit(takeRewardCard(run, id))}>
-              <span>{cardById(id).name}</span>
-              <span className="text-xs text-dim">{cardById(id).text}</span>
-            </button>
-          ))}
+          {run.rewardCards.map((id) => {
+            const def = cardById(id);
+            return (
+              <button key={id} type="button" className="choice" onClick={() => commit(takeRewardCard(run, id))}>
+                <span>
+                  <span className="block">{def.name} <span className="text-xs text-ember">({def.cost}코)</span></span>
+                  <span className="text-xs text-dim">{def.text}</span>
+                </span>
+              </button>
+            );
+          })}
           {run.rewardRelic ? (
             <button type="button" className="choice" onClick={() => commit(takeRewardRelic(run))}>
               <span>유물 {RELICS.find((item) => item.id === run.rewardRelic)?.name}</span>
@@ -212,6 +235,7 @@ export function BattlerGame({ paused, onScore }: GameProps) {
           {run.rewardPotion ? (
             <button type="button" className="choice" onClick={() => commit(takeRewardPotion(run))}>
               <span>물약 {POTIONS.find((item) => item.id === run.rewardPotion)?.name}</span>
+              <span className="text-xs text-dim">{POTIONS.find((item) => item.id === run.rewardPotion)?.text}</span>
             </button>
           ) : null}
           <button type="button" className="film-btn ghost" onClick={() => commit(skipRewards(run))}>그냥 지나간다</button>
@@ -220,17 +244,61 @@ export function BattlerGame({ paused, onScore }: GameProps) {
       {run.phase === "rest" ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-xl font-black">휴식</h2>
-          <button type="button" className="choice" onClick={() => commit(restHeal(run))}>체력을 회복한다</button>
-          {run.deck.filter((card) => !card.up && card.id !== "wound").map((card) => (
-            <button key={card.uid} type="button" className="choice" onClick={() => commit(restUpgrade(run, card.uid))}>
-              <span>{cardById(card.id).name} 강화</span>
-              <span className="text-xs text-dim">{cardById(card.id).textUp}</span>
+          <button type="button" className="choice" onClick={() => commit(restHeal(run))}>
+            <span>체력을 회복한다</span>
+            <span className="text-xs text-dim">
+              +{Math.round(run.max * (run.ascension >= 4 ? 0.22 : 0.32)) + (run.relics.includes("bun") ? 8 : 0) + (run.relics.includes("coupon") ? 4 : 0)} HP
+            </span>
+          </button>
+          <button type="button" className="choice" onClick={() => commit(restTrain(run))}>
+            <span>단련한다</span>
+            <span className="text-xs text-dim">최대 체력 +5 · 현재 체력 +5</span>
+          </button>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              className={restTab === "upgrade" ? "film-btn min-h-[38px] text-xs" : "film-btn ghost min-h-[38px] text-xs"}
+              onClick={() => setRestTab("upgrade")}
+            >
+              카드 강화
             </button>
-          ))}
+            <button
+              type="button"
+              className={restTab === "purge" ? "film-btn min-h-[38px] text-xs" : "film-btn ghost min-h-[38px] text-xs"}
+              disabled={run.deck.length <= 5}
+              onClick={() => setRestTab("purge")}
+            >
+              카드 정화 (무료 제거)
+            </button>
+          </div>
+          {restTab === "upgrade" ? (
+            run.deck.filter((card) => !card.up && card.id !== "wound").map((card) => (
+              <button key={card.uid} type="button" className="choice" onClick={() => commit(restUpgrade(run, card.uid))}>
+                <span>{cardById(card.id).name} 강화</span>
+                <span className="text-xs text-dim">{cardById(card.id).textUp}</span>
+              </button>
+            ))
+          ) : (
+            run.deck.map((card) => (
+              <button key={card.uid} type="button" className="choice" disabled={run.deck.length <= 5} onClick={() => commit(restPurge(run, card.uid))}>
+                <span>{cardById(card.id).name}{card.up ? "+" : ""} 제거</span>
+                <span className="text-xs text-dim">{card.up ? cardById(card.id).textUp : cardById(card.id).text}</span>
+              </button>
+            ))
+          )}
         </section>
       ) : null}
       {run.phase === "shop" && run.shop ? (
-        <ShopView run={run} onBuyCard={(index) => commit(buyCard(run, index))} onBuyRelic={(index) => commit(buyRelic(run, index))} onBuyPotion={(index) => commit(buyPotion(run, index))} onRemove={(uid) => commit(removeCard(run, uid))} onLeave={() => commit(leaveShop(run))} />
+        <ShopView
+          run={run}
+          onBuyCard={(index) => commit(buyCard(run, index))}
+          onBuyRelic={(index) => commit(buyRelic(run, index))}
+          onBuyPotion={(index) => commit(buyPotion(run, index))}
+          onRemove={(uid) => commit(removeCard(run, uid))}
+          onUpgrade={(uid) => commit(shopUpgrade(run, uid))}
+          onReroll={() => commit(rerollShop(run))}
+          onLeave={() => commit(leaveShop(run))}
+        />
       ) : null}
       {run.phase === "event" && run.eventId ? (
         <EventView id={run.eventId} onChoose={(choice) => commit(chooseEvent(run, choice))} />
@@ -245,17 +313,18 @@ export function BattlerGame({ paused, onScore }: GameProps) {
       {run.phase === "win" || run.phase === "dead" ? (
         <section className="panel gb-pop p-4">
           <h2 className="text-2xl font-black">{run.phase === "win" ? "원정 클리어" : "쓰러졌어요"}</h2>
-          <p className="mt-2 text-sm text-dim">{run.floor}층 · 전투 {run.stats.fights} · 정예 {run.stats.elites}</p>
+          <p className="mt-2 text-sm text-dim">{heroDef.name} · {run.floor}층 · 전투 {run.stats.fights} · 정예 {run.stats.elites}</p>
           <p className="text-sm text-dim">준 피해 {run.stats.damage} · 회복 {run.stats.healed} · 낸 카드 {run.stats.cardsPlayed}</p>
           <button type="button" className="film-btn mt-4" onClick={() => updateSave((data) => { delete data.blobs.battler; })}>새 원정</button>
         </section>
       ) : null}
 
-      <div className="grid grid-cols-4 gap-1.5">
-        <button type="button" className="film-btn ghost min-h-[40px] px-1 text-xs" onClick={() => setPile("deck")}>덱 {run.deck.length}</button>
-        <button type="button" className="film-btn ghost min-h-[40px] px-1 text-xs" onClick={() => setPile("draw")}>뽑을 {run.combat?.draw.length ?? 0}</button>
-        <button type="button" className="film-btn ghost min-h-[40px] px-1 text-xs" onClick={() => setPile("discard")}>버린 {run.combat?.discard.length ?? 0}</button>
-        <button type="button" className="film-btn ghost min-h-[40px] px-1 text-xs" onClick={() => setPile("words")}>용어</button>
+      <div className="grid grid-cols-5 gap-1">
+        <button type="button" className="film-btn ghost min-h-[38px] px-1 text-[11px]" onClick={() => setPile("deck")}>덱 {run.deck.length}</button>
+        <button type="button" className="film-btn ghost min-h-[38px] px-1 text-[11px]" onClick={() => setPile("draw")}>뽑을 {run.combat?.draw.length ?? 0}</button>
+        <button type="button" className="film-btn ghost min-h-[38px] px-1 text-[11px]" onClick={() => setPile("discard")}>버린 {run.combat?.discard.length ?? 0}</button>
+        <button type="button" className="film-btn ghost min-h-[38px] px-1 text-[11px]" onClick={() => setPile("exhaust")}>소진 {run.combat?.exhaust.length ?? 0}</button>
+        <button type="button" className="film-btn ghost min-h-[38px] px-1 text-[11px]" onClick={() => setPile("words")}>용어</button>
       </div>
       {pile ? <PileSheet run={run} pile={pile} onClose={() => setPile(null)} /> : null}
       {floats.map((item) => (
@@ -270,12 +339,21 @@ function MapView({ run, paused, onEnter }: { run: RunState; paused: boolean; onE
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-xl font-black">{run.position ? "다음 갈림길" : "입구"}</h2>
-      {open.map((node) => (
-        <button key={node.id} type="button" className="choice" disabled={paused} onClick={() => onEnter(node.id)}>
-          <span>{NODE_LABEL[node.type]}</span>
-          <span className="text-xs text-dim">{node.row + 1}층</span>
-        </button>
-      ))}
+      {open.map((node) => {
+        const preview = nextRowPreview(run, node);
+        const previewText = preview.length > 0
+          ? `다음 → ${[...new Set(preview.map((n) => NODE_LABEL[n.type]))].join(" / ")}`
+          : "막 끝";
+        return (
+          <button key={node.id} type="button" className="choice" disabled={paused} onClick={() => onEnter(node.id)}>
+            <span>
+              <span className="block">{NODE_LABEL[node.type]}</span>
+              <span className="text-[11px] font-medium text-dim">{previewText}</span>
+            </span>
+            <span className="shrink-0 text-xs text-dim">{node.row + 1}층</span>
+          </button>
+        );
+      })}
     </section>
   );
 }
@@ -357,8 +435,14 @@ function CombatView({
         </div>
         <p className="text-dim">
           방어 {combat.player.block} · 힘 {combat.player.strength} · 민첩 {combat.player.dex}
+          {combat.player.thorns ? ` · 가시 ${combat.player.thorns}` : ""}
           {combat.exposure ? ` · 노출 ${combat.exposure}` : ""}
           {combat.ferment ? ` · 발효 ${combat.ferment}` : ""}
+          {(combat.cardsThisTurn ?? 0) > 0 ? ` · 연쇄 ${combat.cardsThisTurn}` : ""}
+          {(combat.nextEnergy ?? 0) > 0 ? ` · 다음턴 에너지 +${combat.nextEnergy}` : ""}
+          {(combat.nextAtkBonus ?? 0) > 0 ? ` · 다음공격 +${combat.nextAtkBonus}` : ""}
+          {(combat.blockPerTurn ?? 0) > 0 ? ` · 매턴방어 +${combat.blockPerTurn}` : ""}
+          {combat.amuletReady ? " · 부적 대기" : ""}
           {combat.player.poison ? ` · 독 ${combat.player.poison}` : ""}
           {combat.player.weak ? ` · 약화 ${combat.player.weak}` : ""}
           {combat.player.vuln ? ` · 취약 ${combat.player.vuln}` : ""}
@@ -406,12 +490,19 @@ function CombatView({
                 drag.current = null;
               }}
             >
-              <span className="flex items-center gap-1 text-xs font-bold text-ember">
-                <PixelIcon rows={def.type === "attack" ? INTENT.attack : def.type === "skill" ? INTENT.block : INTENT.buff} scale={2} />
-                {cost} · {def.type === "attack" ? "공격" : def.type === "skill" ? "스킬" : "파워"}
+              <span className="flex items-center justify-between gap-1 text-xs font-bold text-ember">
+                <span className="flex items-center gap-1">
+                  <PixelIcon rows={def.type === "attack" ? INTENT.attack : def.type === "skill" ? INTENT.block : INTENT.buff} scale={2} />
+                  {cost} · {def.type === "attack" ? "공격" : def.type === "skill" ? "스킬" : "파워"}
+                </span>
               </span>
-              <span className="mt-1 block font-black">{def.name}{card.up ? "+" : ""}</span>
-              <span className="mt-2 block text-xs leading-5 text-dim">{card.up ? def.textUp : def.text}</span>
+              <span className="mt-1 block font-black leading-tight">{def.name}{card.up ? "+" : ""}</span>
+              {def.retain || def.exhaust ? (
+                <span className="mt-0.5 block text-[10px] font-black text-ember">
+                  {[def.retain ? "보존" : "", def.exhaust ? "소진" : ""].filter(Boolean).join("·")}
+                </span>
+              ) : null}
+              <span className="mt-1.5 block text-[11px] leading-4 text-dim">{card.up ? def.textUp : def.text}</span>
             </button>
           );
         })}
@@ -446,6 +537,8 @@ function ShopView({
   onBuyRelic,
   onBuyPotion,
   onRemove,
+  onUpgrade,
+  onReroll,
   onLeave,
 }: {
   run: RunState;
@@ -453,13 +546,29 @@ function ShopView({
   onBuyRelic: (index: number) => void;
   onBuyPotion: (index: number) => void;
   onRemove: (uid: number) => void;
+  onUpgrade: (uid: number) => void;
+  onReroll: () => void;
   onLeave: () => void;
 }) {
+  const [deckMode, setDeckMode] = useState<"remove" | "upgrade">("remove");
   const shop = run.shop;
   if (!shop) return null;
+  const upgradePrice = shop.upgradePrice ?? 60;
+  const rerollPrice = shop.rerollPrice ?? 35;
+
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xl font-black">상점 · {run.gold}원</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xl font-black">상점 · {run.gold}원</h2>
+        <button
+          type="button"
+          className="film-btn ghost min-h-[36px] px-2.5 text-xs"
+          disabled={shop.rerolled || run.gold < rerollPrice}
+          onClick={onReroll}
+        >
+          {shop.rerolled ? "새로고침 완료" : `새로고침 ${rerollPrice}원`}
+        </button>
+      </div>
       {shop.cards.map((offer, index) => (
         <button key={`${offer.id}-${index}`} type="button" className="choice" disabled={run.gold < offer.price} onClick={() => onBuyCard(index)}>
           <span>
@@ -493,18 +602,42 @@ function ShopView({
           </button>
         );
       })}
-      <p className="text-sm text-dim">카드 제거 {shop.removePrice}원</p>
-      {run.deck.map((card) => (
-        <button key={card.uid} type="button" className="choice" disabled={run.gold < shop.removePrice || run.deck.length <= 5} onClick={() => onRemove(card.uid)}>
-          <span>{cardById(card.id).name}{card.up ? "+" : ""} 빼기</span>
+      <div className="grid grid-cols-2 gap-2 pt-1">
+        <button
+          type="button"
+          className={deckMode === "remove" ? "film-btn min-h-[38px] text-xs" : "film-btn ghost min-h-[38px] text-xs"}
+          onClick={() => setDeckMode("remove")}
+        >
+          카드 제거 ({shop.removePrice}원)
         </button>
-      ))}
+        <button
+          type="button"
+          className={deckMode === "upgrade" ? "film-btn min-h-[38px] text-xs" : "film-btn ghost min-h-[38px] text-xs"}
+          onClick={() => setDeckMode("upgrade")}
+        >
+          카드 강화 ({upgradePrice}원)
+        </button>
+      </div>
+      {deckMode === "remove" ? (
+        run.deck.map((card) => (
+          <button key={card.uid} type="button" className="choice" disabled={run.gold < shop.removePrice || run.deck.length <= 5} onClick={() => onRemove(card.uid)}>
+            <span>{cardById(card.id).name}{card.up ? "+" : ""} 빼기</span>
+          </button>
+        ))
+      ) : (
+        run.deck.filter((card) => !card.up && card.id !== "wound").map((card) => (
+          <button key={card.uid} type="button" className="choice" disabled={run.gold < upgradePrice} onClick={() => onUpgrade(card.uid)}>
+            <span>{cardById(card.id).name} 강화</span>
+            <span className="text-xs text-dim">{cardById(card.id).textUp}</span>
+          </button>
+        ))
+      )}
       <button type="button" className="film-btn" onClick={onLeave}>나간다</button>
     </section>
   );
 }
 
-function EventView({ id, onChoose }: { id: string; onChoose: (choice: 0 | 1) => void }) {
+function EventView({ id, onChoose }: { id: string; onChoose: (choice: 0 | 1 | 2) => void }) {
   const event = EVENTS.find((item) => item.id === id) ?? EVENTS[0];
   return (
     <section className="flex flex-col gap-2">
@@ -512,18 +645,38 @@ function EventView({ id, onChoose }: { id: string; onChoose: (choice: 0 | 1) => 
       <p>{event.text}</p>
       <button type="button" className="choice" onClick={() => onChoose(0)}>{event.a}</button>
       <button type="button" className="choice" onClick={() => onChoose(1)}>{event.b}</button>
+      <button type="button" className="choice" onClick={() => onChoose(2)}>{event.c}</button>
     </section>
   );
 }
 
 function PileSheet({ run, pile, onClose }: { run: RunState; pile: Exclude<Pile, null>; onClose: () => void }) {
-  const cards = pile === "deck" ? run.deck : pile === "draw" ? run.combat?.draw ?? [] : pile === "discard" ? run.combat?.discard ?? [] : [];
+  const cards =
+    pile === "deck"
+      ? run.deck
+      : pile === "draw"
+        ? run.combat?.draw ?? []
+        : pile === "discard"
+          ? run.combat?.discard ?? []
+          : pile === "exhaust"
+            ? run.combat?.exhaust ?? []
+            : [];
+  const title =
+    pile === "words"
+      ? "용어"
+      : pile === "relics"
+        ? "보유 유물"
+        : pile === "deck"
+          ? "덱"
+          : pile === "draw"
+            ? "뽑을 더미"
+            : pile === "exhaust"
+              ? "소진 더미"
+              : "버린 더미";
   return (
     <div className="gb-sheet absolute inset-0 z-[4] overflow-auto p-4">
       <div className="panel p-4">
-        <h2 className="text-xl font-black">
-          {pile === "words" ? "용어" : pile === "relics" ? "보유 유물" : pile === "deck" ? "덱" : pile === "draw" ? "뽑을 더미" : "버린 더미"}
-        </h2>
+        <h2 className="text-xl font-black">{title}</h2>
         {pile === "words" ? KEYWORDS.map((item) => (
           <p key={item.name} className="mt-2 text-sm"><span className="font-black text-ember">{item.name}.</span> {item.text}</p>
         )) : pile === "relics" ? run.relics.map((id) => {
@@ -531,7 +684,9 @@ function PileSheet({ run, pile, onClose }: { run: RunState; pile: Exclude<Pile, 
           return relic ? (
             <p key={id} className="mt-2 text-sm"><span className="font-black text-ember">{relic.name}.</span> {relic.text}</p>
           ) : null;
-        }) : cards.map((card) => (
+        }) : cards.length === 0 ? (
+          <p className="mt-2 text-sm text-dim">비어 있습니다.</p>
+        ) : cards.map((card) => (
           <p key={card.uid} className="mt-2 text-sm"><span className="font-bold">{cardById(card.id).name}{card.up ? " +" : ""}</span> · {card.up ? cardById(card.id).textUp : cardById(card.id).text}</p>
         ))}
         <button type="button" className="film-btn mt-4 w-full" onClick={onClose}>닫기</button>

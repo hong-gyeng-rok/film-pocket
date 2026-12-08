@@ -1,1099 +1,1905 @@
 [
   {
     "id": "goblin_ambush",
-    "title": "고블린 척후대",
-    "description": "어두운 석조 복도 끝에서 고블린 셋이 녹슨 단검을 겨누며 튀어나왔다.",
+    "title": "고블린 매복대",
+    "description": "어두운 석조 복도 끝에서 고블린 척후대 셋이 단궁과 녹슨 시미터를 겨누며 튀어나왔다.",
+    "tags": ["combat", "wild"],
     "choices": [
       {
         "id": "smash",
-        "label": "정면으로 밀어붙여 쓰러뜨린다",
+        "label": "정면으로 돌격해 선봉을 꺾는다",
         "stat": "STR",
-        "dc": 11,
+        "checkKind": "combat",
+        "dc": 12,
         "onSuccess": {
-          "goldDelta": 20,
-          "log": "단숨에 대열을 무너뜨리고 주머니에서 20G를 챙겼다."
+          "goldDelta": 22,
+          "xpDelta": 35,
+          "log": "단숨에 대열을 무너뜨리고 주머니에서 22G를 챙겼다."
         },
         "onFailure": {
           "hpDelta": -4,
-          "log": "단검에 팔을 스쳐 HP 4를 잃었지만 포위망을 뚫었다."
+          "xpDelta": 15,
+          "log": "시미터에 팔을 베여 HP 4를 잃었지만 포위망을 뚫었다."
         }
       },
       {
         "id": "flank",
-        "label": "기둥 뒤로 굴러 배후를 기습한다",
+        "label": "기둥 뒤로 은신해 궁수의 배후를 찌른다",
         "stat": "DEX",
-        "dc": 11,
+        "checkKind": "check",
+        "dc": 12,
         "onSuccess": {
-          "goldDelta": 25,
-          "log": "빈틈을 정확히 찔러 상처 없이 25G를 빼앗았다."
+          "goldDelta": 26,
+          "xpDelta": 35,
+          "log": "빈틈을 정확히 찔러 상처 없이 26G를 빼앗았다."
         },
         "onFailure": {
           "hpDelta": -4,
-          "log": "발이 미끄러져 돌팔매에 맞고 HP 4를 잃었다."
+          "xpDelta": 15,
+          "log": "발이 미끄러져 화살을 스쳐 HP 4를 잃었다."
         }
       },
       {
-        "id": "bluff",
-        "label": "등불을 흔들어 더 큰 괴물인 척 속인다",
-        "stat": "INT",
-        "dc": 10,
+        "id": "intimidate",
+        "label": "위압적인 목소리로 두목의 이름을 대며 위협한다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 11,
+        "advantageTag": "social",
         "onSuccess": {
-          "goldDelta": 15,
+          "goldDelta": 18,
           "boostDelta": 1,
-          "log": "겁먹은 고블린들이 도망치며 15G와 집중의 여유(보정 +1)를 남겼다."
+          "xpDelta": 30,
+          "log": "겁먹은 고블린들이 18G를 던지고 달아났다. 영감 +1."
         },
         "onFailure": {
           "hpDelta": -3,
           "goldDelta": -10,
-          "log": "속임수가 들켜 쫓기다 HP 3과 10G를 잃었다."
+          "xpDelta": 15,
+          "log": "허세가 들켜 쫓기다 HP 3과 10G를 잃었다."
+        }
+      },
+      {
+        "id": "ranger_snare",
+        "label": "발자국을 읽어 미리 깔린 올무를 역이용한다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 10,
+        "requiredClasses": ["RANGER", "ROGUE"],
+        "onSuccess": {
+          "goldDelta": 30,
+          "boostDelta": 1,
+          "xpDelta": 40,
+          "log": "고블린들이 제 덫에 걸려들었다. 30G와 영감 +1을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -2,
+          "xpDelta": 20,
+          "log": "줄이 끊어지며 찰과상(HP -2)만 입고 빠져나왔다."
         }
       }
     ]
   },
   {
     "id": "armored_skeleton",
-    "title": "녹슨 갑옷 해골",
-    "description": "창을 든 해골 병사가 계단 앞을 가로막고 서 있다. 관절에서 삐걱이는 소리가 울린다.",
+    "title": "고대 묘지의 해골 기사",
+    "description": "창을 든 해골 병사들이 납골당 계단을 가로막고 서 있다. 눈구멍에서 푸른 강령의 불꽃이 타오른다.",
+    "tags": ["combat", "undead"],
     "choices": [
       {
         "id": "shatter",
-        "label": "방패째로 뼈대를 부숴버린다",
+        "label": "방패째로 뼈대를 내려찍어 부순다",
         "stat": "STR",
-        "dc": 12,
+        "checkKind": "combat",
+        "dc": 13,
         "onSuccess": {
-          "goldDelta": 22,
+          "goldDelta": 24,
           "relicDrop": true,
-          "log": "갑옷이 산산조각 나며 안에서 빛나는 유물과 22G가 쏟아졌다."
+          "xpDelta": 45,
+          "log": "갑옷이 산산조각 나며 안에서 마법 유물과 24G가 쏟아졌다."
         },
         "onFailure": {
           "hpDelta": -5,
+          "xpDelta": 20,
           "log": "창자루에 옆구리를 강타당해 HP 5를 잃었다."
         }
       },
       {
-        "id": "disarm",
-        "label": "창끝을 흘려 보내고 투구를 벗긴다",
-        "stat": "DEX",
-        "dc": 12,
-        "onSuccess": {
-          "goldDelta": 24,
-          "boostDelta": 1,
-          "log": "민첩하게 관절을 끊어내고 24G와 보정 +1을 얻었다."
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "반격에 어깨를 베여 HP 5를 잃었다."
-        }
-      },
-      {
         "id": "unseal",
-        "label": "가슴팍의 사령술 인장을 해독해 끈다",
+        "label": "가슴팍의 사령술 인장을 비전학으로 해독해 끈다",
         "stat": "INT",
-        "dc": 12,
+        "checkKind": "check",
+        "dc": 13,
+        "advantageTag": "arcane",
         "onSuccess": {
           "hpDelta": 2,
           "relicDrop": true,
+          "xpDelta": 45,
           "log": "인장이 풀리며 해골이 주저앉았다. 유물을 얻고 숨을 고른다."
         },
         "onFailure": {
           "hpDelta": -4,
-          "log": "역류한 마력에 튕겨 나가 HP 4를 잃었다."
+          "xpDelta": 20,
+          "log": "역류한 사령 마력에 튕겨 나가 HP 4를 잃었다."
+        }
+      },
+      {
+        "id": "turn_undead",
+        "label": "성스러운 문양을 들어 언데드를 퇴치한다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 11,
+        "requiredClasses": ["CLERIC", "PALADIN"],
+        "onSuccess": {
+          "goldDelta": 28,
+          "relicDrop": true,
+          "addCondition": "blessed",
+          "xpDelta": 50,
+          "log": "신성한 빛에 해골들이 먼지로 흩어졌다. 유물·28G와 축복을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -3,
+          "xpDelta": 20,
+          "log": "사령의 냉기가 스쳐 HP 3을 잃었지만 길을 열었다."
+        }
+      },
+      {
+        "id": "slip_past",
+        "label": "어둠 속 벽면을 타고 조용히 우회한다",
+        "stat": "DEX",
+        "checkKind": "check",
+        "dc": 12,
+        "onSuccess": {
+          "goldDelta": 16,
+          "boostDelta": 1,
+          "xpDelta": 30,
+          "log": "감시를 피해 16G를 챙기고 영감 +1을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 15,
+          "log": "뼈 조각을 밟아 들키며 창끝에 HP 5를 잃었다."
         }
       }
     ]
   },
   {
     "id": "mimic_chest",
-    "title": "이빨 달린 보물상자",
-    "description": "화려한 황동 상자가 방 한가운데 놓여 있다. 열쇠 구멍 너머로 붉은 혀가 꿈틀거린다.",
+    "title": "황동 보물상자와 미믹",
+    "description": "방 한가운데 놓인 화려한 보물상자. 자물쇠 틈에서 끈적한 점액과 날카로운 이빨이 번뜩인다.",
+    "tags": ["combat", "trap"],
     "choices": [
       {
         "id": "pry",
-        "label": "턱을 힘으로 벌려 안쪽 보물을 꺼낸다",
+        "label": "미믹의 턱을 힘으로 벌려 안쪽 보물을 꺼낸다",
         "stat": "STR",
+        "checkKind": "combat",
         "dc": 14,
         "onSuccess": {
-          "goldDelta": 35,
+          "goldDelta": 38,
           "relicDrop": true,
-          "log": "미믹의 턱을 제압하고 유물과 35G를 통째로 챙겼다."
+          "xpDelta": 50,
+          "log": "미믹의 턱을 제압하고 유물과 38G를 통째로 챙겼다."
         },
         "onFailure": {
           "hpDelta": -6,
-          "log": "날카로운 이빨에 물려 HP 6을 잃고 간신히 빠져나왔다."
+          "xpDelta": 20,
+          "log": "끈적한 혀에 물려 HP 6을 잃고 간신히 뿌리쳤다."
         }
       },
       {
-        "id": "snatch",
-        "label": "입이 닫히기 직전 손만 넣어 낚아챈다",
-        "stat": "DEX",
+        "id": "spot_tell",
+        "label": "지각으로 약점을 파악해 횃불로 경직시킨다",
+        "stat": "WIS",
+        "checkKind": "check",
         "dc": 13,
         "onSuccess": {
-          "relicDrop": true,
-          "goldDelta": 20,
-          "log": "찰나의 틈으로 유물과 20G만 깔끔하게 낚아챘다."
+          "goldDelta": 32,
+          "boostDelta": 1,
+          "xpDelta": 40,
+          "log": "열기에 움츠린 틈을 타 32G와 영감 +1을 확보했다."
         },
         "onFailure": {
           "hpDelta": -5,
-          "log": "뚜껑에 손등을 짓눌려 HP 5를 잃었다."
+          "xpDelta": 20,
+          "log": "갑작스런 돌진에 떠밀려 HP 5를 잃었다."
         }
       },
       {
-        "id": "lull",
-        "label": "동전 한 닢으로 시선을 돌려 안전하게 지나친다",
-        "stat": "NONE",
-        "dc": 0,
+        "id": "lockpick",
+        "label": "갈고리로 잠금장치만 낚아채 보석만 빼낸다",
+        "stat": "DEX",
+        "checkKind": "check",
+        "dc": 13,
         "onSuccess": {
-          "goldDelta": -5,
-          "log": "5G를 던져 미믹을 따돌리고 상처 없이 계단으로 향했다."
+          "goldDelta": 35,
+          "xpDelta": 40,
+          "log": "이빨이 닫히기 직전 35G 상당의 보석을 낚아챘다."
         },
         "onFailure": {
-          "log": "조용히 물러났다."
+          "hpDelta": -4,
+          "addCondition": "poisoned",
+          "xpDelta": 20,
+          "log": "점액에 스쳐 HP 4를 잃고 중독되었다."
+        }
+      },
+      {
+        "id": "ignore",
+        "label": "건드리지 않고 조심스레 지나친다",
+        "stat": "NONE",
+        "checkKind": "none",
+        "dc": 0,
+        "onSuccess": {
+          "hpDelta": 2,
+          "xpDelta": 15,
+          "log": "불필요한 싸움을 피하고 숨을 골라 HP 2를 회복했다."
+        },
+        "onFailure": {
+          "log": "조용히 방을 지나쳤다."
         }
       }
     ]
   },
   {
-    "id": "swinging_blades",
-    "title": "진자 칼날 복도",
-    "description": "천장에서 거대한 톱니 칼날이 규칙적인 소리를 내며 좌우로 휘둘리고 있다.",
+    "id": "poison_dart_corridor",
+    "title": "독침 압력판 회랑",
+    "description": "벽면마다 작은 구멍이 뚫려 있고, 바닥 석판 하나가 미세하게 가라앉아 있다. 밟으면 독침이 쏟아진다.",
+    "tags": ["trap"],
     "choices": [
       {
-        "id": "dash",
-        "label": "박자를 재며 몸을 낮춰 단숨에 통과한다",
+        "id": "dex_save",
+        "label": "민첩 내성으로 쏟아지는 독침 사이를 굴러 피한다",
         "stat": "DEX",
-        "dc": 11,
-        "onSuccess": {
-          "goldDelta": 18,
-          "log": "칼날 사이를 스치듯 빠져나가며 벽감의 18G를 주웠다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "외투와 옆구리를 스쳐 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "jam",
-        "label": "벽면 톱니바퀴의 기어 구조를 분석해 멈춘다",
-        "stat": "INT",
-        "dc": 12,
-        "onSuccess": {
-          "goldDelta": 15,
-          "relicDrop": true,
-          "log": "함정을 완전히 정지시키고 숨겨진 정비실의 유물을 얻었다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "스프링이 튕기며 손목을 다쳐 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "brace",
-        "label": "돌기둥 조각으로 칼날을 막고 버텨 돌파한다",
-        "stat": "STR",
+        "checkKind": "save",
         "dc": 13,
         "onSuccess": {
-          "goldDelta": 20,
+          "goldDelta": 22,
           "boostDelta": 1,
-          "log": "강철 칼날을 밀어내며 당당히 돌파해 20G와 보정 +1을 챙겼다."
+          "xpDelta": 40,
+          "log": "단 한 발도 스치지 않고 통과해 22G와 영감 +1을 얻었다."
         },
         "onFailure": {
           "hpDelta": -5,
-          "log": "충격을 다 버티지 못해 HP 5를 잃었다."
+          "addCondition": "poisoned",
+          "xpDelta": 20,
+          "log": "독침에 어깨를 맞아 HP 5를 잃고 중독되었다."
+        }
+      },
+      {
+        "id": "con_save",
+        "label": "건강 내성으로 독기를 버티며 정면 돌파한다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 12,
+        "onSuccess": {
+          "goldDelta": 24,
+          "xpDelta": 35,
+          "log": "강인한 체력으로 독을 이겨내고 반대편 금화 24G를 챙겼다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "독기가 폐로 퍼져 HP 6을 잃었다."
+        }
+      },
+      {
+        "id": "disarm_trap",
+        "label": "도구로 압력판 톱니바퀴를 정밀하게 해제한다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 12,
+        "onSuccess": {
+          "relicDrop": true,
+          "xpDelta": 45,
+          "log": "장치 내부에서 마법 부품(유물)을 안전하게 분리했다."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "xpDelta": 20,
+          "log": "태엽이 튕겨 손등을 베여 HP 4를 잃었다."
         }
       }
     ]
   },
   {
     "id": "wandering_peddler",
-    "title": "지하 떠돌이 상인",
-    "description": "등불을 매단 노인이 배낭을 펼치고 속삭인다. \"좋은 물건이 많지. 아니면 좀 쉬다 가든가.\"",
+    "title": "언더다크 행상인",
+    "description": "등불을 매단 버섯 수레 뒤로 깊은 땅의 상인이 미소 짓는다. '좋은 물건 많소, 모험가 양반.'",
+    "tags": ["merchant", "social"],
     "choices": [
       {
-        "id": "buy_heal",
-        "label": "20G를 내고 약초 탕약과 집중 부적을 산다",
+        "id": "buy_relic",
+        "label": "35G를 내고 마법 유물 상자를 구매한다",
         "stat": "NONE",
+        "checkKind": "none",
         "dc": 0,
         "onSuccess": {
-          "goldDelta": -20,
-          "hpDelta": 9,
-          "boostDelta": 1,
-          "log": "따뜻한 탕약으로 HP 9를 회복하고 보정 +1을 얻었다."
+          "goldDelta": -35,
+          "relicDrop": true,
+          "xpDelta": 25,
+          "log": "35G를 지불하고 고대 마법 유물을 손에 넣었다."
         },
         "onFailure": {
-          "log": "거래를 접고 길을 나섰다."
+          "log": "골드가 부족해 거래하지 못했다."
         }
       },
       {
-        "id": "haggle_relic",
-        "label": "숨겨둔 골동품의 진가를 꿰뚫어 유물을 흥정한다",
-        "stat": "INT",
-        "dc": 13,
+        "id": "buy_potion",
+        "label": "15G를 내고 상급 치유 물약과 해독제를 산다",
+        "stat": "NONE",
+        "checkKind": "none",
+        "dc": 0,
         "onSuccess": {
-          "goldDelta": -10,
-          "relicDrop": true,
-          "log": "상인이 감탄하며 10G에 진귀한 유물을 내어주었다."
+          "goldDelta": -15,
+          "hpDelta": 12,
+          "clearCondition": "poisoned",
+          "xpDelta": 20,
+          "log": "치유 물약으로 HP 12를 회복하고 중독을 말끔히 씻어냈다."
         },
         "onFailure": {
-          "goldDelta": -15,
-          "log": "흥정에 말려 15G만 쓰고 평범한 잡동사니를 떠안았다."
+          "log": "골드가 부족해 물약을 사지 못했다."
+        }
+      },
+      {
+        "id": "haggle",
+        "label": "화술로 흥정해 공짜 보급품과 정보를 얻어낸다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 13,
+        "advantageTag": "social",
+        "onSuccess": {
+          "hpDelta": 6,
+          "boostDelta": 1,
+          "hitDiceDelta": 1,
+          "xpDelta": 35,
+          "log": "상인이 감탄하며 식량(HP +6), 히트 다이스 +1, 영감 +1을 건넸다."
+        },
+        "onFailure": {
+          "goldDelta": -12,
+          "xpDelta": 15,
+          "log": "도리어 말려들어 잡동사니 값 12G를 떼였다."
         }
       },
       {
         "id": "pickpocket",
-        "label": "상인이 한눈판 사이 유물 주머니를 슬쩍한다",
+        "label": "시선을 돌리고 허리춤의 비술 주머니를 턴다",
         "stat": "DEX",
+        "checkKind": "check",
         "dc": 14,
-        "onSuccess": {
-          "relicDrop": true,
-          "goldDelta": 15,
-          "log": "눈 깜짝할 사이에 유물과 잔돈 15G를 챙겨 달아났다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "goldDelta": -15,
-          "log": "상인의 지팡이에 맞고 벌금까지 뜯겨 HP 4와 15G를 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "campfire_alcove",
-    "title": "꺼져가는 화톳불",
-    "description": "먼저 지나간 탐험가가 남긴 작은 화톳불이 벽 구석에서 희미하게 타고 있다.",
-    "choices": [
-      {
-        "id": "rest",
-        "label": "불 앞에서 안전하게 상처를 싸매고 숨을 고른다",
-        "stat": "NONE",
-        "dc": 0,
-        "onSuccess": {
-          "hpDelta": 7,
-          "boostDelta": 1,
-          "log": "잠시 눈을 붙이며 체력을 추슬렀다. HP +7, 보정 +1."
-        },
-        "onFailure": {
-          "log": "짧게 쉬고 일어났다."
-        }
-      },
-      {
-        "id": "search_ashes",
-        "label": "무거운 석판을 들어 불 아래 숨긴 은닉처를 찾는다",
-        "stat": "STR",
-        "dc": 12,
-        "onSuccess": {
-          "goldDelta": 28,
-          "hpDelta": 2,
-          "log": "석판 아래에서 28G와 말린 식량을 발견했다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "달궈진 돌에 손을 데어 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "read_embers",
-        "label": "불꽃에 새겨진 마법 잔흔을 읽어낸다",
-        "stat": "INT",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "hpDelta": 3,
-          "log": "잿더미 속 숨겨진 유물을 꺼내고 온기로 HP 3을 회복했다."
-        },
-        "onFailure": {
-          "hpDelta": -3,
-          "log": "불티가 튀어 눈을 감았다 뜨는 사이 HP 3을 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "cave_troll",
-    "title": "동굴 트롤",
-    "description": "거대한 트롤이 몽둥이를 질질 끌며 좁은 통로를 막고 코를 골고 있다.",
-    "choices": [
-      {
-        "id": "heavy_strike",
-        "label": "잠든 틈에 온 힘을 실어 정수리를 내리친다",
-        "stat": "STR",
-        "dc": 14,
+        "requiredClasses": ["ROGUE", "BARD"],
         "onSuccess": {
           "goldDelta": 35,
           "relicDrop": true,
-          "log": "거대한 트롤을 쓰러뜨리고 전리품 유물과 35G를 차지했다."
+          "xpDelta": 45,
+          "log": "눈치채지 못하게 35G와 마법 유물을 슬쩍했다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "goldDelta": -15,
+          "xpDelta": 15,
+          "log": "호위 골렘에게 들켜 HP 5와 15G를 잃고 달아났다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "gelatinous_cube",
+    "title": "젤라티너스 큐브",
+    "description": "복도를 꽉 채운 투명한 산성 젤리 괴물이 소리 없이 다가온다. 내부에 녹지 않은 강철 검과 금화가 떠 있다.",
+    "tags": ["combat", "trap"],
+    "choices": [
+      {
+        "id": "snatch_loot",
+        "label": "창으로 휘저어 내부의 유물만 빠르게 낚아챈다",
+        "stat": "DEX",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "relicDrop": true,
+          "goldDelta": 20,
+          "xpDelta": 45,
+          "log": "산성을 피해 내부의 유물과 20G를 깔끔하게 건져냈다."
         },
         "onFailure": {
           "hpDelta": -6,
-          "log": "깨어난 트롤의 몽둥이에 스쳐 HP 6을 잃고 도주했다."
+          "xpDelta": 20,
+          "log": "산성 점액이 팔에 튀어 HP 6을 잃었다."
         }
       },
       {
-        "id": "sneak_past",
-        "label": "발소리를 죽이고 틈새를 미끄러지듯 빠져나간다",
-        "stat": "DEX",
-        "dc": 11,
+        "id": "cleave_cube",
+        "label": "불붙인 횃불과 무기로 정면에서 가른다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 14,
+        "onSuccess": {
+          "goldDelta": 34,
+          "xpDelta": 45,
+          "log": "핵을 갈라 젤리를 붕괴시키고 34G를 회수했다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "addCondition": "exhausted",
+          "xpDelta": 20,
+          "log": "점액에 갇힐 뻔해 HP 6을 잃고 탈진 상태가 되었다."
+        }
+      },
+      {
+        "id": "resist_acid",
+        "label": "건강 내성으로 산성 안개를 버티며 틈새를 돌파한다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 12,
         "onSuccess": {
           "goldDelta": 18,
-          "log": "트롤을 깨우지 않고 발치의 18G만 챙겨 지나갔다."
+          "boostDelta": 1,
+          "xpDelta": 35,
+          "log": "독한 연기를 견디고 지나가며 18G와 영감 +1을 얻었다."
         },
         "onFailure": {
           "hpDelta": -5,
-          "log": "돌멩이를 밟아 트롤이 깨어났고 도망치다 HP 5를 잃었다."
+          "xpDelta": 15,
+          "log": "산성 증기에 화상을 입어 HP 5를 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "owlbear_nest",
+    "title": "아울베어의 둥지",
+    "description": "거대한 부엉이 머리에 곰의 몸을 가진 야수가 동굴 둥지를 지키고 있다. 옆에는 이전 모험가의 배낭이 보인다.",
+    "tags": ["combat", "wild"],
+    "choices": [
+      {
+        "id": "calm_beast",
+        "label": "동물 조련과 지혜로 야수를 진정시켜 배낭만 챙긴다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 13,
+        "advantageTag": "wild",
+        "onSuccess": {
+          "relicDrop": true,
+          "hitDiceDelta": 1,
+          "xpDelta": 45,
+          "log": "아울베어가 경계를 풀었다. 유물과 여분 식량(히트 다이스 +1)을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "날카로운 부리에 긁혀 HP 6을 잃고 물러났다."
         }
       },
       {
-        "id": "drop_stalactite",
-        "label": "천장 종유석의 균열을 노려 머리 위로 떨어뜨린다",
+        "id": "battle_owlbear",
+        "label": "정면 승부로 아울베어를 제압한다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 14,
+        "onSuccess": {
+          "goldDelta": 36,
+          "relicDrop": true,
+          "xpDelta": 55,
+          "log": "거대한 야수를 쓰러뜨리고 둥지의 유물과 36G를 손에 넣었다."
+        },
+        "onFailure": {
+          "hpDelta": -7,
+          "xpDelta": 25,
+          "log": "곰의 앞발에 나가떨어져 HP 7을 잃었다."
+        }
+      },
+      {
+        "id": "lullaby",
+        "label": "선율과 매력으로 야수의 주의를 돌리고 잠재운다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 12,
+        "requiredClasses": ["BARD", "RANGER"],
+        "onSuccess": {
+          "goldDelta": 28,
+          "boostDelta": 1,
+          "hpDelta": 4,
+          "xpDelta": 45,
+          "log": "부드러운 선율에 아울베어가 졸기 시작했다. 28G·HP +4·영감 +1."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "xpDelta": 20,
+          "log": "포효에 놀라 급히 빠져나오다 HP 4를 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "pelor_shrine",
+    "title": "잊혀진 태양신의 성소",
+    "description": "폐허 속에 금빛 해 문양이 새겨진 제단이 남아 있다. 성수 반지에 희미한 신력이 감돈다.",
+    "tags": ["rest", "undead"],
+    "choices": [
+      {
+        "id": "pray",
+        "label": "무릎 꿇고 기도하며 신성한 가호를 구한다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 11,
+        "onSuccess": {
+          "hpDelta": 10,
+          "addCondition": "blessed",
+          "clearCondition": "exhausted",
+          "xpDelta": 35,
+          "log": "따스한 빛이 감싸며 HP 10 회복, 탈진 해제 및 축복(다음 판정 유리)을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": 4,
+          "xpDelta": 20,
+          "log": "희미한 온기만 스쳐 HP 4를 회복했다."
+        }
+      },
+      {
+        "id": "donate_shrine",
+        "label": "20G를 봉헌하고 주문력과 활력을 완전히 되찾는다",
+        "stat": "NONE",
+        "checkKind": "none",
+        "dc": 0,
+        "onSuccess": {
+          "goldDelta": -20,
+          "hpDelta": 10,
+          "hitDiceDelta": 1,
+          "spellSlotDelta": 2,
+          "addCondition": "blessed",
+          "xpDelta": 30,
+          "log": "성소의 축복으로 HP +10, 히트 다이스 +1, 슬롯 +2, 축복을 얻었다."
+        },
+        "onFailure": {
+          "log": "봉헌할 골드가 부족하다."
+        }
+      },
+      {
+        "id": "inspect_relic",
+        "label": "제단 아래 비밀 성유물함을 비전학으로 연다",
         "stat": "INT",
+        "checkKind": "check",
+        "dc": 14,
+        "onSuccess": {
+          "relicDrop": true,
+          "xpDelta": 45,
+          "log": "봉인이 풀리며 성소가 지키던 마법 유물이 나타났다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 20,
+          "log": "수호 결계가 반발해 신성 피해 HP 5를 입었다."
+        }
+      },
+      {
+        "id": "cleric_consecrate",
+        "label": "성소 의식을 집전해 잊혀진 신력을 깨운다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 10,
+        "requiredClasses": ["CLERIC", "PALADIN"],
+        "onSuccess": {
+          "hpDelta": 12,
+          "boostDelta": 2,
+          "spellSlotDelta": 1,
+          "addCondition": "blessed",
+          "xpDelta": 50,
+          "log": "성소가 황금빛으로 응답했다. HP +12, 영감 +2, 슬롯 +1, 축복 획득!"
+        },
+        "onFailure": {
+          "hpDelta": 5,
+          "xpDelta": 25,
+          "log": "작은 가호만 내려 HP 5를 회복했다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "arcane_library",
+    "title": "무너진 마도사의 서고",
+    "description": "공중에 떠다니는 마법서들이 빙글빙글 돌며 주문을 속삭인다. 서고 중앙엔 봉인된 두루마리가 놓여 있다.",
+    "tags": ["arcane"],
+    "choices": [
+      {
+        "id": "decipher_tome",
+        "label": "비전학으로 고대 주문서를 해독한다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 13,
+        "advantageTag": "arcane",
+        "onSuccess": {
+          "spellSlotDelta": 2,
+          "boostDelta": 1,
+          "relicDrop": true,
+          "xpDelta": 50,
+          "log": "비전 지식을 흡수해 유물·슬롯 +2·영감 +1을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "addCondition": "exhausted",
+          "xpDelta": 20,
+          "log": "폭주한 룬에 튕겨 HP 4를 잃고 탈진했다."
+        }
+      },
+      {
+        "id": "wis_save_whisper",
+        "label": "지혜 내성으로 속삭이는 환청을 이겨내고 진본을 가려낸다",
+        "stat": "WIS",
+        "checkKind": "save",
         "dc": 13,
         "onSuccess": {
           "goldDelta": 30,
-          "relicDrop": true,
-          "log": "종유석이 정확히 떨어져 트롤이 기절했다. 유물과 30G 획득."
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "파편이 빗나가며 되려 돌조각에 맞아 HP 5를 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "poison_dart_floor",
-    "title": "독침 발판",
-    "description": "바닥 타일 절반에 미세한 구멍이 뚫려 있다. 벽면에는 독 묻은 침이 장전되어 있다.",
-    "choices": [
-      {
-        "id": "acrobatics",
-        "label": "안전한 타일만 밟고 가볍게 건너뛴다",
-        "stat": "DEX",
-        "dc": 12,
-        "onSuccess": {
-          "goldDelta": 22,
-          "log": "단 한 번도 발판을 누르지 않고 건너며 22G를 주웠다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "독침 두 발이 종아리를 스쳐 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "decipher_pattern",
-        "label": "벽화의 문양으로 안전한 타일 규칙을 풀이한다",
-        "stat": "INT",
-        "dc": 11,
-        "onSuccess": {
-          "goldDelta": 20,
-          "log": "규칙을 정확히 풀어 무사히 통과하고 숨겨진 20G를 얻었다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "한 칸을 착각해 독침에 긁혀 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "crawl_detour",
-        "label": "좁은 배수로로 천천히 우회한다",
-        "stat": "NONE",
-        "dc": 0,
-        "onSuccess": {
-          "hpDelta": -2,
-          "log": "독침은 피했지만 거친 배수로에 긁혀 HP 2만 잃고 통과했다."
-        },
-        "onFailure": {
-          "log": "배수로를 지나갔다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "ancient_altar",
-    "title": "이십면체 제단",
-    "description": "거대한 흑요석 주사위가 공중에 떠서 천천히 회전하고 있다. 주변에 오래된 룬이 빛난다.",
-    "choices": [
-      {
-        "id": "commune",
-        "label": "룬 문자를 해석해 제단의 축복을 끌어낸다",
-        "stat": "INT",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "hpDelta": 4,
-          "log": "주사위가 공명하며 유물을 내리고 HP 4를 회복시켜 주었다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "금기의 구절을 건드려 전격에 맞아 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "shatter_altar",
-        "label": "제단을 부수고 안에 박힌 보석 핵을 꺼낸다",
-        "stat": "STR",
-        "dc": 13,
-        "onSuccess": {
-          "goldDelta": 38,
-          "log": "제단이 갈라지며 값비싼 흑요석 조각 38G를 얻었다."
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "저주의 반동이 밀려와 HP 5를 잃었다."
-        }
-      },
-      {
-        "id": "offer_coin",
-        "label": "15G를 바치고 조용히 가호를 빈다",
-        "stat": "NONE",
-        "dc": 0,
-        "onSuccess": {
-          "goldDelta": -15,
-          "hpDelta": 7,
           "boostDelta": 1,
-          "log": "동전이 빛으로 녹아들며 HP +7, 보정 +1을 얻었다."
+          "xpDelta": 40,
+          "log": "정신을 지켜내며 30G 가치의 고서와 영감 +1을 챙겼다."
         },
         "onFailure": {
-          "log": "제단을 지나쳤다."
+          "hpDelta": -5,
+          "xpDelta": 20,
+          "log": "정신 충격에 휘청이며 HP 5를 잃었다."
         }
-      }
-    ]
-  },
-  {
-    "id": "shadow_hound",
-    "title": "그림자 사냥개",
-    "description": "연기처럼 일렁이는 검은 사냥개 두 마리가 낮게 으르렁거리며 다가온다.",
-    "choices": [
+      },
       {
-        "id": "hold_ground",
-        "label": "무기를 단단히 쥐고 달려드는 놈을 받아친다",
-        "stat": "STR",
+        "id": "grab_scroll",
+        "label": "재빠르게 두루마리만 낚아채 서고를 빠져나온다",
+        "stat": "DEX",
+        "checkKind": "check",
         "dc": 12,
         "onSuccess": {
           "goldDelta": 24,
-          "log": "우두머리를 쓰러뜨리자 나머지가 흩어졌다. 24G 획득."
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "어둠 속 협공에 팔을 물려 HP 5를 잃었다."
-        }
-      },
-      {
-        "id": "sidestep",
-        "label": "도약 타이밍에 맞춰 옆으로 흘리며 반격한다",
-        "stat": "DEX",
-        "dc": 12,
-        "onSuccess": {
-          "goldDelta": 22,
-          "relicDrop": true,
-          "log": "그림자 목걸이에서 유물과 22G를 베어냈다."
+          "spellSlotDelta": 1,
+          "xpDelta": 35,
+          "log": "책들이 덮치기 전에 빠져나와 24G와 슬롯 +1을 얻었다."
         },
         "onFailure": {
           "hpDelta": -4,
-          "log": "발톱에 등을 할퀴어 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "flash_ward",
-        "label": "등불 기름을 흩뿌려 섬광으로 눈을 멀게 한다",
-        "stat": "INT",
-        "dc": 11,
-        "onSuccess": {
-          "goldDelta": 18,
-          "log": "섬광에 비명을 지르며 사냥개들이 사라졌다. 18G 획득."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "불꽃이 약해 한 마리에게 물려 HP 4를 잃었다."
+          "xpDelta": 15,
+          "log": "무거운 마법서에 머리를 맞아 HP 4를 잃었다."
         }
       }
     ]
   },
   {
-    "id": "collapsing_bridge",
-    "title": "무너지는 돌다리",
-    "description": "깊은 지하 협곡 위로 낡은 아치형 다리가 걸려 있다. 발을 딛자 돌가루가 떨어진다.",
+    "id": "tavern_bard_stage",
+    "title": "지하 주점 '취한 드래곤'",
+    "description": "던전 중턱에 숨겨진 모험가들의 비밀 주점. 난롯불 옆에서 용병들이 주사위를 굴리고 있다.",
+    "tags": ["social", "rest"],
     "choices": [
       {
-        "id": "sprint_leap",
-        "label": "무너지기 전에 전력 질주해 반대편으로 도약한다",
-        "stat": "DEX",
+        "id": "perform",
+        "label": "무대에 올라 모험담을 들려주고 환호를 받는다",
+        "stat": "CHA",
+        "checkKind": "check",
         "dc": 12,
+        "advantageTag": "social",
         "onSuccess": {
-          "goldDelta": 20,
-          "log": "아슬아슬하게 착지해 벼랑 끝 배낭에서 20G를 챙겼다."
+          "goldDelta": 32,
+          "boostDelta": 1,
+          "hpDelta": 4,
+          "xpDelta": 40,
+          "log": "주점이 열광했다! 팁 32G, 공짜 식사(HP +4), 영감 +1을 얻었다."
         },
         "onFailure": {
-          "hpDelta": -5,
-          "log": "난간에 매달렸다 올라오느라 HP 5를 소모했다."
+          "goldDelta": -8,
+          "xpDelta": 15,
+          "log": "야유를 받으며 술값 8G만 물어냈다."
         }
       },
       {
-        "id": "climb_chain",
-        "label": "다리 아래 녹슨 쇠사슬을 붙잡고 팔 힘으로 건넌다",
+        "id": "arm_wrestle",
+        "label": "드워프 용병과 팔씨름 내기에 도전한다",
         "stat": "STR",
-        "dc": 11,
-        "onSuccess": {
-          "goldDelta": 18,
-          "log": "흔들리는 사슬을 끝까지 버텨 건너며 18G 주머니를 낚았다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "사슬이 끊어지며 벽면에 부딪혀 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "test_stones",
-        "label": "하중을 버틸 지지석만 골라 천천히 이동한다",
-        "stat": "INT",
-        "dc": 12,
-        "onSuccess": {
-          "hpDelta": 2,
-          "goldDelta": 15,
-          "log": "안전한 경로로 여유롭게 건너며 15G와 쉼을 얻었다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "디딤돌이 꺼지며 발목을 접질려 HP 4를 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "cursed_door",
-    "title": "봉인된 철문",
-    "description": "육중한 강철 문이 보물고를 막고 있다. 자물쇠 옆에는 기묘한 문양이 얽혀 있다.",
-    "choices": [
-      {
-        "id": "force_door",
-        "label": "어깨로 들이받아 빗장을 통째로 부러뜨린다",
-        "stat": "STR",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "goldDelta": 20,
-          "log": "철문이 굉음과 함께 열리며 유물과 20G가 드러났다."
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "문은 꿈쩍도 않았고 어깨만 멍들어 HP 5를 잃었다."
-        }
-      },
-      {
-        "id": "pick_lock",
-        "label": "철사로 정교한 자물쇠 핀을 하나씩 푼다",
-        "stat": "DEX",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "goldDelta": 25,
-          "log": "딸깍 소리와 함께 잠금이 풀렸다. 유물과 25G 획득."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "독바늘 함정이 작동해 손끝이 저리며 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "solve_sigil",
-        "label": "문양의 대칭 구조를 맞춰 봉인을 해제한다",
-        "stat": "INT",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "goldDelta": 20,
-          "log": "봉인이 부드럽게 사라지며 유물과 20G가 나타났다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "잘못된 문양이 폭발해 HP 4를 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "goblin_gambler",
-    "title": "주사위 노름꾼",
-    "description": "외눈박이 고블린이 낡은 천 위에 뼈 주사위를 굴리며 외친다. \"한 판 붙어볼 텐가?\"",
-    "choices": [
-      {
-        "id": "sleight",
-        "label": "눈속임으로 주사위 각도를 교묘히 바꾼다",
-        "stat": "DEX",
+        "checkKind": "check",
         "dc": 13,
         "onSuccess": {
           "goldDelta": 35,
-          "boostDelta": 1,
-          "log": "완벽한 손놀림으로 판돈 35G와 보정 +1을 싹쓸이했다."
+          "hpDelta": 4,
+          "xpDelta": 40,
+          "log": "드워프의 팔을 넘겼다! 상금 35G와 흑맥주(HP +4)를 얻었다."
         },
         "onFailure": {
-          "goldDelta": -20,
           "hpDelta": -3,
-          "log": "손버릇이 들켜 20G를 뺏기고 단검에 스쳐 HP 3을 잃었다."
+          "goldDelta": -10,
+          "xpDelta": 15,
+          "log": "팔이 꺾여 HP 3과 판돈 10G를 잃었다."
         }
       },
       {
-        "id": "count_odds",
-        "label": "주사위의 무게 중심을 간파해 유리한 쪽에 건다",
-        "stat": "INT",
-        "dc": 12,
+        "id": "drink_contest",
+        "label": "독한 드워프 증류주 버티기 내기에 참가한다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 13,
         "onSuccess": {
           "goldDelta": 30,
-          "log": "사기 주사위의 편향을 역이용해 30G를 따냈다."
+          "hitDiceDelta": 1,
+          "clearCondition": "exhausted",
+          "xpDelta": 40,
+          "log": "끄떡없이 비워내 30G와 히트 다이스 +1을 얻었다."
         },
         "onFailure": {
+          "hpDelta": -4,
+          "addCondition": "poisoned",
+          "xpDelta": 15,
+          "log": "독한 술에 취해 HP 4를 잃고 중독되었다."
+        }
+      },
+      {
+        "id": "long_camp_rest",
+        "label": "15G로 따뜻한 방을 빌려 푹 쉰다",
+        "stat": "NONE",
+        "checkKind": "none",
+        "dc": 0,
+        "onSuccess": {
           "goldDelta": -15,
-          "log": "예측이 빗나가 판돈 15G를 잃었다."
-        }
-      },
-      {
-        "id": "walk_away",
-        "label": "웃으며 거절하고 다음 방으로 이동한다",
-        "stat": "NONE",
-        "dc": 0,
-        "onSuccess": {
-          "hpDelta": 3,
-          "log": "쓸데없는 내기를 피하고 여유롭게 체력을 3 회복했다."
+          "hpDelta": 12,
+          "hitDiceDelta": 2,
+          "spellSlotDelta": 2,
+          "clearCondition": "exhausted",
+          "xpDelta": 20,
+          "log": "숙면을 취해 HP +12, 히트 다이스 +2, 슬롯 +2, 탈진 해제!"
         },
         "onFailure": {
-          "log": "조용히 지나쳤다."
+          "log": "방값이 부족해 난롯가에서 잠깐 몸만 녹였다."
         }
       }
     ]
   },
   {
-    "id": "underground_fountain",
-    "title": "잊혀진 지하 샘",
-    "description": "은빛 물이 고인 얕은 분수 바닥에 동전과 작은 상자가 반짝이고 있다.",
+    "id": "beholder_sanctum",
+    "title": "비홀더의 감시 회랑",
+    "minFloor": 5,
+    "description": "공중에 떠 있는 거대한 외눈 괴물 비홀더가 촉수 눈을 번뜩이며 광선을 겨눈다. 중앙 눈은 마력을 무효화한다.",
+    "tags": ["combat", "arcane"],
     "choices": [
       {
-        "id": "sip_safely",
-        "label": "맑은 윗물만 조심스럽게 한 모금 마신다",
-        "stat": "NONE",
-        "dc": 0,
-        "onSuccess": {
-          "hpDelta": 6,
-          "log": "서늘한 물이 목을 적시며 HP 6이 회복되었다."
-        },
-        "onFailure": {
-          "log": "물을 마셨다."
-        }
-      },
-      {
-        "id": "analyze_water",
-        "label": "물의 마력을 정화해 깊은 효능을 끌어낸다",
-        "stat": "INT",
-        "dc": 13,
-        "onSuccess": {
-          "hpDelta": 8,
-          "relicDrop": true,
-          "log": "정화된 샘물이 HP 8을 채워주고 바닥의 유물이 떠올랐다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "탁한 침전물을 마셔 속이 뒤집히며 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "lift_statue",
-        "label": "분수 중앙의 석상을 들어 올려 숨긴 금화를 챙긴다",
-        "stat": "STR",
-        "dc": 12,
-        "onSuccess": {
-          "goldDelta": 32,
-          "log": "석상 밑에서 32G가 든 방수 주머니를 꺼냈다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "석상이 미끄러져 정강이를 찧어 HP 4를 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "whispering_mirror",
-    "title": "속삭이는 거울",
-    "description": "금 간 전신거울 속에 나와 닮은 그림자가 서서 유물을 들어 보이고 있다.",
-    "choices": [
-      {
-        "id": "outwit_reflection",
-        "label": "거울의 수수께끼에 논리적으로 반문한다",
-        "stat": "INT",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "log": "그림자가 고개를 끄덕이며 거울 밖으로 유물을 건넸다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "거울 속 비명이 머리를 울려 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "grab_quick",
-        "label": "그림자가 손을 내미는 찰나 유물만 낚아챈다",
+        "id": "dodge_rays",
+        "label": "민첩 내성으로 석화·분해 광선을 피해 돌진한다",
         "stat": "DEX",
-        "dc": 14,
+        "checkKind": "save",
+        "dc": 15,
         "onSuccess": {
+          "goldDelta": 45,
           "relicDrop": true,
-          "goldDelta": 15,
-          "log": "거울이 닫히기 전에 유물과 15G를 빼냈다."
+          "xpDelta": 65,
+          "log": "광선을 피하며 중앙 눈을 베어냈다! 유물과 45G 획득."
         },
         "onFailure": {
-          "hpDelta": -5,
-          "log": "유리 파편에 팔을 베여 HP 5를 잃었다."
+          "hpDelta": -8,
+          "xpDelta": 25,
+          "log": "분해 광선에 스쳐 HP 8을 잃고 간신히 숨었다."
         }
       },
       {
-        "id": "smash_mirror",
-        "label": "환영에 속지 않고 거울을 단번에 부순다",
-        "stat": "STR",
-        "dc": 11,
-        "onSuccess": {
-          "goldDelta": 22,
-          "log": "거울이 산산조각 나며 뒤에 숨어 있던 22G가 떨어졌다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "파편이 튀어 HP 4를 잃었다."
-        }
-      }
-    ]
-  },
-  {
-    "id": "clockwork_vault",
-    "title": "태엽 금고",
-    "description": "째깍거리는 황동 금고 앞에 섰다. 세 개의 다이얼이 천천히 맞물리며 돌아간다.",
-    "choices": [
-      {
-        "id": "tune_dial",
-        "label": "태엽 소리를 들으며 손끝 감각으로 다이얼을 맞춘다",
-        "stat": "DEX",
-        "dc": 13,
-        "onSuccess": {
-          "relicDrop": true,
-          "goldDelta": 20,
-          "log": "금고가 열리며 정밀한 유물과 20G를 손에 넣었다."
-        },
-        "onFailure": {
-          "hpDelta": -4,
-          "log": "오작동으로 증기가 뿜어져 나와 HP 4를 잃었다."
-        }
-      },
-      {
-        "id": "calc_ratio",
-        "label": "톱니 비율을 암산해 정확한 암호를 입력한다",
+        "id": "blind_eye",
+        "label": "거울 파편의 반사각을 계산해 광선을 되돌린다",
         "stat": "INT",
-        "dc": 13,
+        "checkKind": "check",
+        "dc": 15,
         "onSuccess": {
           "relicDrop": true,
-          "goldDelta": 25,
-          "log": "단 한 번에 암호가 맞아 유물과 25G를 얻었다."
+          "boostDelta": 1,
+          "xpDelta": 65,
+          "log": "반사된 광선에 비홀더가 혼란에 빠졌다. 유물과 영감 +1 획득!"
         },
         "onFailure": {
-          "hpDelta": -4,
-          "log": "태엽이 역회전하며 손등을 쳐 HP 4를 잃었다."
+          "hpDelta": -7,
+          "xpDelta": 25,
+          "log": "각도가 어긋나 충격파에 HP 7을 잃었다."
         }
       },
       {
-        "id": "crack_hinge",
-        "label": "경첩에 지렛대를 끼워 힘으로 뜯어낸다",
-        "stat": "STR",
+        "id": "resist_fear",
+        "label": "지혜 내성으로 공포 광선을 버티며 틈을 노린다",
+        "stat": "WIS",
+        "checkKind": "save",
         "dc": 14,
         "onSuccess": {
           "goldDelta": 40,
-          "log": "경첩이 뜯겨 나가며 금고 속 40G를 전부 털었다."
+          "addCondition": "blessed",
+          "xpDelta": 60,
+          "log": "흔들리지 않는 의지로 비홀더를 물러나게 했다. 40G와 축복 획득."
         },
         "onFailure": {
-          "hpDelta": -5,
-          "log": "지렛대가 튕기며 가슴을 쳐 HP 5를 잃었다."
+          "hpDelta": -7,
+          "addCondition": "exhausted",
+          "xpDelta": 25,
+          "log": "공포에 질려 후퇴하다 HP 7을 잃고 탈진했다."
+        }
+      },
+      {
+        "id": "flatter_beholder",
+        "label": "오만한 비홀더의 완벽함을 칭송하며 통행을 허락받는다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 14,
+        "advantageTag": "social",
+        "onSuccess": {
+          "goldDelta": 35,
+          "boostDelta": 1,
+          "xpDelta": 55,
+          "log": "흡족해진 비홀더가 길을 열어주고 35G 상당의 보석을 던져주었다."
+        },
+        "onFailure": {
+          "hpDelta": -7,
+          "xpDelta": 25,
+          "log": "의심 많은 비홀더가 광선을 쏴 HP 7을 잃었다."
         }
       }
     ]
   },
   {
-    "id": "gargoyle_gate",
-    "title": "석상 문지기",
-    "description": "날개 달린 가고일이 눈을 붉히며 계단 위에서 내려다본다. \"자격을 증명하라.\"",
+    "id": "mind_flayer_whisper",
+    "title": "마인드 플레이어의 속삭임",
+    "minFloor": 6,
+    "description": "문어 얼굴의 일리시드가 보랏빛 사이오닉 파동을 뿜으며 머릿속으로 직접 말을 건다. '너의 기억을 바쳐라.'",
+    "tags": ["arcane", "social"],
     "choices": [
       {
-        "id": "duel_strength",
-        "label": "돌주먹을 정면으로 맞받아쳐 힘을 증명한다",
-        "stat": "STR",
-        "dc": 14,
+        "id": "int_save_psi",
+        "label": "지능 내성으로 사이오닉 침식을 정면으로 밀어낸다",
+        "stat": "INT",
+        "checkKind": "save",
+        "dc": 15,
         "onSuccess": {
           "relicDrop": true,
-          "goldDelta": 25,
-          "log": "가고일이 무릎을 꿇고 수호자의 유물과 25G를 바쳤다."
+          "spellSlotDelta": 1,
+          "xpDelta": 65,
+          "log": "정신 장벽으로 파동을 되받아쳤다! 마법 유물과 슬롯 +1 획득."
+        },
+        "onFailure": {
+          "hpDelta": -7,
+          "addCondition": "exhausted",
+          "xpDelta": 25,
+          "log": "정신 폭발에 두통이 밀려와 HP 7을 잃고 탈진했다."
+        }
+      },
+      {
+        "id": "wis_save_psi",
+        "label": "지혜 내성으로 자아를 붙잡고 틈새를 베어낸다",
+        "stat": "WIS",
+        "checkKind": "save",
+        "dc": 14,
+        "onSuccess": {
+          "goldDelta": 42,
+          "boostDelta": 1,
+          "xpDelta": 60,
+          "log": "환영을 꿰뚫고 일리시드를 격퇴해 42G와 영감 +1을 얻었다."
         },
         "onFailure": {
           "hpDelta": -6,
-          "log": "석상의 강타에 밀려나 HP 6을 잃고 간신히 지나갔다."
+          "xpDelta": 25,
+          "log": "잠시 움직임이 묶여 HP 6을 잃었다."
         }
       },
       {
-        "id": "vault_over",
-        "label": "날개 사이 사각지대로 뛰어넘어 문 너머로 돌파한다",
-        "stat": "DEX",
-        "dc": 13,
+        "id": "strike_flayer",
+        "label": "주문이 완성되기 전 기습 공격으로 호흡을 끊는다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 15,
         "onSuccess": {
-          "goldDelta": 26,
-          "log": "화려하게 사각을 뚫고 가고일 발치의 26G를 낚았다."
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "돌날개에 어깨를 스쳐 HP 5를 잃었다."
-        }
-      },
-      {
-        "id": "speak_oath",
-        "label": "고대 수호 서약을 낭송해 통행권을 인정받는다",
-        "stat": "INT",
-        "dc": 13,
-        "onSuccess": {
-          "hpDelta": 4,
+          "goldDelta": 45,
           "relicDrop": true,
-          "log": "가고일이 길을 열고 축복(HP +4)과 유물을 건넸다."
+          "xpDelta": 65,
+          "log": "연약한 일리시드의 육체를 제압하고 유물과 45G를 거뒀다."
         },
         "onFailure": {
-          "hpDelta": -4,
-          "log": "서약이 틀려 석상의 포효에 휩쓸려 HP 4를 잃었다."
+          "hpDelta": -8,
+          "xpDelta": 25,
+          "log": "촉수에 휘감길 뻔해 HP 8을 잃고 간신히 벗어났다."
+        }
+      },
+      {
+        "id": "surrender_mind",
+        "label": "정신의 방벽을 내리고 군체 의식의 속삭임을 받아들인다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 17,
+        "onSuccess": {
+          "hpDelta": 8,
+          "relicDrop": true,
+          "boostDelta": 2,
+          "xpDelta": 70,
+          "log": "군체의 지식을 역으로 흡수했다! 유물·HP +8·영감 +2 획득."
+        },
+        "onFailure": {
+          "ending": {
+            "id": "bad_illithid",
+            "title": "군체 의식의 그릇",
+            "tone": "BAD",
+            "epilogue": "보랏빛 파동이 마지막 기억까지 지워냈다. 당신은 더 이상 모험가가 아니라 언더다크 군체의 새로운 사도가 되었다."
+          },
+          "log": "정신이 완전히 잠식되며 어둠 속 군체에 편입되었다."
         }
       }
     ]
   },
   {
     "id": "golden_contract",
-    "title": "황금 악마의 계약서",
-    "description": "비단 양복을 입은 그림자 상인이 붉은 인주와 두꺼운 계약서를 내민다. \"딱 한 번만 서명하면 평생 먹고살 금화를 주지.\"",
-    "minFloor": 6,
+    "title": "아베르누스의 황금 계약서",
+    "minFloor": 4,
+    "description": "유황 냄새와 함께 정장을 차려입은 악마 계약관이 양피지를 펼친다. '작은 서명 하나로 부와 힘을 주지.'",
+    "tags": ["social", "arcane"],
     "choices": [
       {
         "id": "read_fine_print",
-        "label": "계약서의 작은 조항을 파헤쳐 보상만 챙긴다",
+        "label": "작은 글씨의 독소 조항을 찾아내 역이용한다",
         "stat": "INT",
-        "dc": 14,
+        "checkKind": "check",
+        "dc": 15,
         "onSuccess": {
-          "goldDelta": 55,
+          "goldDelta": 65,
           "relicDrop": true,
-          "log": "독소 조항을 지워버리고 55G와 유물만 챙겨 떠났다."
+          "xpDelta": 60,
+          "log": "계약의 허점을 찔러 대가 없이 65G와 마법 유물을 받아냈다!"
         },
         "onFailure": {
           "ending": {
             "id": "bad_debt",
-            "title": "영혼 저당",
+            "title": "영원한 지옥의 채무자",
             "tone": "BAD",
-            "epilogue": "작은 글씨 한 줄을 놓친 대가로, 당신은 영원히 지하 금고의 장부를 적는 서기가 되었다."
+            "epilogue": "작은 단서 조항 하나를 놓쳤다. 붉은 인장이 손등에 새겨진 순간, 당신은 아베르누스 금고의 영원한 서기가 되었다."
           },
-          "log": "붉은 인장이 손등에 찍히며 계약이 발효되었다."
+          "log": "독소 조항이 발동하며 지옥 계약에 묶이고 말았다."
         }
       },
       {
-        "id": "flip_table",
-        "label": "탁자를 뒤집고 금화 주머니만 낚아챈다",
-        "stat": "STR",
-        "dc": 13,
+        "id": "outbargain",
+        "label": "매력적인 조건으로 대등한 단기 거래만 성사시킨다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 14,
+        "advantageTag": "social",
         "onSuccess": {
-          "goldDelta": 32,
+          "goldDelta": 45,
           "boostDelta": 1,
-          "log": "당황한 악마를 뒤로하고 32G와 보정 +1을 챙겼다."
+          "xpDelta": 50,
+          "log": "깔끔한 조건으로 45G와 영감 +1만 챙기고 계약서를 접었다."
         },
         "onFailure": {
           "hpDelta": -5,
-          "log": "불꽃 채찍에 등을 맞아 HP 5를 잃고 도망쳤다."
+          "goldDelta": -15,
+          "xpDelta": 20,
+          "log": "말싸움에서 밀려 위약금 15G와 생명력 HP 5를 뺏겼다."
         }
       },
       {
-        "id": "decline_contract",
-        "label": "계약서를 정중히 덮고 다음 층으로 내려간다",
+        "id": "burn_contract",
+        "label": "계약서를 단칼에 찢어 불길에 던져버린다",
         "stat": "NONE",
+        "checkKind": "none",
         "dc": 0,
         "onSuccess": {
-          "hpDelta": 3,
-          "log": "유혹을 뿌리치고 침착하게 체력을 3 회복했다."
+          "boostDelta": 1,
+          "addCondition": "blessed",
+          "xpDelta": 25,
+          "log": "유혹을 뿌리치자 결의가 단단해졌다. 영감 +1과 축복 획득."
         },
         "onFailure": {
-          "log": "조용히 물러났다."
+          "log": "악마는 웃으며 연기처럼 사라졌다."
         }
       }
     ]
   },
   {
-    "id": "sunlit_stairwell",
-    "title": "빛이 스며드는 비밀 계단",
-    "description": "무너진 천장 틈 사이로 바깥의 햇살과 바람이 쏟아져 내린다. 지금이라면 지상으로 나갈 수 있을지도 모른다.",
-    "minFloor": 9,
+    "id": "vampire_banquet",
+    "title": "뱀파이어 영주의 야회",
+    "minFloor": 6,
+    "description": "붉은 촛불이 가득한 연회장에서 창백한 귀족이 포도주 잔을 들어 올린다. '흥미로운 손님이로군.'",
+    "tags": ["undead", "social"],
     "choices": [
       {
-        "id": "escape_surface",
-        "label": "무너지는 돌계단을 뛰어올라 지상으로 탈출한다",
-        "stat": "DEX",
+        "id": "charm_lord",
+        "label": "우아한 예법과 화술로 영주의 환심을 산다",
+        "stat": "CHA",
+        "checkKind": "check",
         "dc": 14,
+        "advantageTag": "social",
         "onSuccess": {
-          "ending": {
-            "id": "happy_escape",
-            "title": "무사 생환",
-            "tone": "HAPPY",
-            "epilogue": "깊은 욕심을 접고 살아 돌아왔다. 주머니 속 금화가 지상의 햇살 아래 조용히 반짝인다."
-          },
-          "log": "마지막 계단을 딛고 눈부신 바깥 공기를 들이마셨다!"
+          "goldDelta": 45,
+          "relicDrop": true,
+          "xpDelta": 55,
+          "log": "영주가 만족하며 가문의 마법 유물과 45G를 하사했다."
         },
         "onFailure": {
-          "hpDelta": -5,
-          "log": "계단이 무너져 출구가 막혔다. HP 5를 잃고 다시 던전으로 내려간다."
+          "hpDelta": -6,
+          "xpDelta": 25,
+          "log": "무례를 트집 잡혀 하수인들에게 HP 6을 잃었다."
         }
       },
       {
-        "id": "loot_alcove",
-        "label": "출구 옆 봉인함만 열어 유물을 챙기고 더 내려간다",
-        "stat": "INT",
-        "dc": 13,
+        "id": "smite_vampire",
+        "label": "은제 무기와 신성력으로 영주를 정면 기습한다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 15,
         "onSuccess": {
+          "goldDelta": 55,
           "relicDrop": true,
+          "xpDelta": 65,
+          "log": "영주가 박쥐 떼로 흩어지며 유물과 55G를 남겼다."
+        },
+        "onFailure": {
+          "hpDelta": -8,
+          "xpDelta": 25,
+          "log": "흡혈 손톱에 스쳐 HP 8을 잃고 겨우 창밖으로 탈출했다."
+        }
+      },
+      {
+        "id": "resist_charm",
+        "label": "지혜 내성으로 매혹의 시선을 끊고 햇빛 창문을 부순다",
+        "stat": "WIS",
+        "checkKind": "save",
+        "dc": 14,
+        "onSuccess": {
+          "hpDelta": 6,
           "boostDelta": 1,
-          "log": "유물과 보정 +1을 챙기고 미지의 아래층으로 발걸음을 옮겼다."
+          "goldDelta": 30,
+          "xpDelta": 55,
+          "log": "커튼이 찢어지며 언데드들이 물러났다. 30G·HP +6·영감 +1."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "addCondition": "exhausted",
+          "xpDelta": 20,
+          "log": "현기증에 무릎 꿇으며 HP 6을 잃고 탈진했다."
+        }
+      },
+      {
+        "id": "drink_goblet",
+        "label": "영주가 건넨 진홍빛 성배를 단숨에 들이켠다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 16,
+        "onSuccess": {
+          "hpDelta": 14,
+          "relicDrop": true,
+          "xpDelta": 60,
+          "log": "피의 저주를 체력으로 눌러 이겼다! HP +14와 마법 유물 획득."
+        },
+        "onFailure": {
+          "ending": {
+            "id": "bad_vampire",
+            "title": "진홍빛 밤의 권속",
+            "tone": "BAD",
+            "epilogue": "성배 속 피가 심장을 얼어붙게 만들었다. 당신의 고동이 멈추고, 영원히 태양을 보지 못하는 성의 새로운 귀족이 되었다."
+          },
+          "log": "피의 저주에 굴복해 뱀파이어 영주의 권속이 되었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "deck_of_many_things",
+    "title": "운명의 다면 카드 덱",
+    "minFloor": 5,
+    "description": "비단 천 위에 고대 마법 덱이 놓여 있다. 카드를 한 장 뽑는 순간 운명이 극단적으로 바뀐다.",
+    "tags": ["arcane"],
+    "choices": [
+      {
+        "id": "draw_fate",
+        "label": "신비한 직감을 믿고 맨 위 카드를 뽑는다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 14,
+        "onSuccess": {
+          "goldDelta": 60,
+          "relicDrop": true,
+          "boostDelta": 2,
+          "xpDelta": 60,
+          "log": "'태양' 카드가 나왔다! 유물, 60G, 영감 +2를 한꺼번에 얻었다!"
+        },
+        "onFailure": {
+          "hpDelta": -8,
+          "goldDelta": -20,
+          "xpDelta": 20,
+          "log": "'파멸' 카드가 번쩍이며 HP 8과 20G가 사라졌다."
+        }
+      },
+      {
+        "id": "analyze_deck",
+        "label": "비전학으로 덱의 마력 파장만 추출해 흡수한다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 13,
+        "advantageTag": "arcane",
+        "onSuccess": {
+          "spellSlotDelta": 2,
+          "boostDelta": 1,
+          "xpDelta": 45,
+          "log": "위험 없이 마력만 흡수해 주문 슬롯 +2와 영감 +1을 얻었다."
         },
         "onFailure": {
           "hpDelta": -4,
-          "log": "낙석에 어깨를 맞아 HP 4를 잃었다."
+          "xpDelta": 20,
+          "log": "마력이 튕겨 나가 HP 4를 잃었다."
         }
       },
       {
-        "id": "keep_descending",
-        "label": "아직 끝낼 수 없다. 빛을 등지고 심연으로 내려간다",
+        "id": "seal_deck",
+        "label": "비단으로 덮고 위험한 유혹을 지나친다",
         "stat": "NONE",
+        "checkKind": "none",
         "dc": 0,
         "onSuccess": {
           "hpDelta": 4,
-          "boostDelta": 1,
-          "log": "각오를 다지며 HP +4, 보정 +1을 얻고 깊은 층으로 향했다."
+          "xpDelta": 20,
+          "log": "운명에 몸을 맡기지 않고 차분히 HP 4를 회복했다."
         },
         "onFailure": {
-          "log": "아래로 향했다."
+          "log": "덱을 덮고 떠났다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "ancient_forge",
+    "title": "드워프의 용암 대장간",
+    "description": "꺼지지 않은 룬 화로 옆에 모루와 대장장이의 망치가 놓여 있다. 장비를 벼려낼 절호의 기회다.",
+    "tags": ["rest", "merchant"],
+    "choices": [
+      {
+        "id": "forge_weapon",
+        "label": "모루를 힘껏 내려쳐 무기와 방어구를 벼려낸다",
+        "stat": "STR",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "relicDrop": true,
+          "addCondition": "blessed",
+          "xpDelta": 50,
+          "log": "룬이 깃든 명품 유물을 벼려내고 축복을 얻었다!"
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "addCondition": "exhausted",
+          "xpDelta": 20,
+          "log": "불티에 데어 HP 4를 잃고 탈진했다."
+        }
+      },
+      {
+        "id": "endure_heat",
+        "label": "건강 내성으로 용암 열기를 버티며 룬 광석을 채굴한다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 13,
+        "onSuccess": {
+          "goldDelta": 40,
+          "hitDiceDelta": 1,
+          "xpDelta": 45,
+          "log": "순도 높은 미스릴 광석(40G)과 활력(히트 다이스 +1)을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 20,
+          "log": "열기에 탈진해 HP 5를 잃었다."
+        }
+      },
+      {
+        "id": "pay_spirit",
+        "label": "25G의 광석을 화로에 바쳐 장비에 축복을 씌운다",
+        "stat": "NONE",
+        "checkKind": "none",
+        "dc": 0,
+        "onSuccess": {
+          "goldDelta": -25,
+          "relicDrop": true,
+          "hpDelta": 6,
+          "xpDelta": 35,
+          "log": "대장간의 불꽃이 응답해 마법 유물과 HP +6을 선물했다."
+        },
+        "onFailure": {
+          "log": "바칠 골드가 부족하다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "collapsed_bridge",
+    "title": "심연 위의 끊어진 현수교",
+    "description": "밑이 보이지 않는 균열 위로 낡은 밧줄 다리가 흔들린다. 건너편엔 보물 창고로 통하는 문이 보인다.",
+    "tags": ["trap", "wild"],
+    "choices": [
+      {
+        "id": "acrobatics",
+        "label": "곡예로 무너지는 널빤지 위를 달려 건넌다",
+        "stat": "DEX",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "goldDelta": 30,
+          "boostDelta": 1,
+          "xpDelta": 40,
+          "log": "한 치의 흔들림 없이 건너 30G와 영감 +1을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "발판이 부서져 밧줄에 매달려 올라오며 HP 6을 잃었다."
+        }
+      },
+      {
+        "id": "athletics_jump",
+        "label": "근력으로 밧줄을 당겨 반동으로 단숨에 도약한다",
+        "stat": "STR",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "goldDelta": 28,
+          "relicDrop": true,
+          "xpDelta": 45,
+          "log": "건너편 난간을 붙잡고 올라서 유물과 28G를 발견했다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "착지하며 벽에 부딪혀 HP 6을 잃었다."
+        }
+      },
+      {
+        "id": "find_ledge",
+        "label": "지혜로 절벽 옆 숨겨진 우회 통로를 찾아낸다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 12,
+        "advantageTag": "wild",
+        "onSuccess": {
+          "hpDelta": 4,
+          "goldDelta": 18,
+          "xpDelta": 35,
+          "log": "안전한 바위 턱을 찾아 18G를 줍고 HP 4를 회복했다."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "xpDelta": 15,
+          "log": "낙석에 어깨를 맞아 HP 4를 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "cursed_mirror",
+    "title": "진실의 은거울",
+    "minFloor": 4,
+    "description": "벽면 가득한 은거울 속에 또 다른 당신이 서서 손을 내밀고 있다. 거울 너머로 별빛이 반짝인다.",
+    "tags": ["arcane"],
+    "choices": [
+      {
+        "id": "read_reflection",
+        "label": "거울 속 룬 문자의 대칭 원리를 해독한다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 13,
+        "advantageTag": "arcane",
+        "onSuccess": {
+          "relicDrop": true,
+          "boostDelta": 1,
+          "xpDelta": 45,
+          "log": "거울이 열리며 차원의 유물과 영감 +1을 토해냈다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 20,
+          "log": "거울 조각이 튀어 HP 5를 잃었다."
+        }
+      },
+      {
+        "id": "resist_illusion",
+        "label": "카리스마 내성으로 거울의 영혼 흡수를 거슬러 지배한다",
+        "stat": "CHA",
+        "checkKind": "save",
+        "dc": 14,
+        "onSuccess": {
+          "hpDelta": 8,
+          "spellSlotDelta": 1,
+          "addCondition": "blessed",
+          "xpDelta": 50,
+          "log": "환영을 복종시켜 HP +8, 슬롯 +1, 축복을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "기억의 파편을 뺏겨 HP 6을 잃었다."
+        }
+      },
+      {
+        "id": "smash_mirror",
+        "label": "거울을 산산조각 내어 저주를 끊어버린다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 12,
+        "onSuccess": {
+          "goldDelta": 26,
+          "xpDelta": 35,
+          "log": "깨진 거울 뒤 비밀 금고에서 26G를 발견했다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 15,
+          "log": "파편이 쏟아져 HP 5를 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lich_phylactery",
+    "title": "리치의 성물함 보관실",
+    "minFloor": 8,
+    "description": "푸른 영혼 불꽃이 타오르는 제단 위에 고대 리치의 성물함이 맥박치고 있다. 사령의 기운이 숨통을 조인다.",
+    "tags": ["undead", "arcane"],
+    "choices": [
+      {
+        "id": "shatter_phylactery",
+        "label": "혼신의 일격으로 성물함을 파괴한다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 16,
+        "onSuccess": {
+          "relicDrop": true,
+          "goldDelta": 55,
+          "xpDelta": 70,
+          "log": "성물함이 깨지며 비명과 함께 고대 유물과 55G가 남았다!"
+        },
+        "onFailure": {
+          "hpDelta": -8,
+          "addCondition": "poisoned",
+          "xpDelta": 25,
+          "log": "사령 폭발에 HP 8을 잃고 저주(중독)에 걸렸다."
+        }
+      },
+      {
+        "id": "purify_phylactery",
+        "label": "신성한 의식으로 영혼을 정화하고 안식을 내린다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 14,
+        "requiredClasses": ["CLERIC", "PALADIN"],
+        "onSuccess": {
+          "hpDelta": 10,
+          "relicDrop": true,
+          "addCondition": "blessed",
+          "xpDelta": 75,
+          "log": "갇혀 있던 영혼들이 해방되며 유물·HP +10·축복을 남겼다!"
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 25,
+          "log": "사령의 반발로 HP 5를 잃었다."
+        }
+      },
+      {
+        "id": "claim_lich_power",
+        "label": "금지된 사령술식을 읽어 불사의 왕관을 손에 넣는다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 17,
+        "onSuccess": {
+          "ending": {
+            "id": "happy_archmage",
+            "title": "불멸의 대마도사",
+            "tone": "HAPPY",
+            "epilogue": "리치의 마력을 완벽히 정화해 자기 것으로 삼았다. 당신은 어둠을 지배하는 새 시대의 대마도사로 전설에 남았다."
+          },
+          "log": "성물함의 모든 마력을 완벽히 장악했다!"
+        },
+        "onFailure": {
+          "ending": {
+            "id": "bad_lich_thrall",
+            "title": "사령 탑의 새로운 해골",
+            "tone": "BAD",
+            "epilogue": "감당할 수 없는 사령 마력이 육신을 삼켰다. 성물함은 다시 빛을 되찾았고, 당신은 탑을 지키는 영원한 파수꾼이 되었다."
+          },
+          "log": "사령의 불꽃에 삼켜져 의식을 잃었다."
+        }
+      },
+      {
+        "id": "con_save_aura",
+        "label": "건강 내성으로 죽음의 오라를 버티고 보물만 챙겨 빠져나온다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 14,
+        "onSuccess": {
+          "goldDelta": 42,
+          "boostDelta": 1,
+          "xpDelta": 55,
+          "log": "냉기를 버텨내며 42G와 영감 +1을 챙겨 방을 벗어났다."
+        },
+        "onFailure": {
+          "hpDelta": -7,
+          "xpDelta": 20,
+          "log": "생명력을 빨려 HP 7을 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "captive_adventurer",
+    "title": "철창에 갇힌 길드 정찰병",
+    "description": "녹슨 철창 안에서 부상당한 모험가가 도움을 청한다. '저 문 뒤에 보물방 열쇠가 있소. 풀어만 주면 나누리다.'",
+    "tags": ["social", "trap"],
+    "choices": [
+      {
+        "id": "pick_cage",
+        "label": "손재주로 쇠자물쇠를 따고 동행을 구출한다",
+        "stat": "DEX",
+        "checkKind": "check",
+        "dc": 12,
+        "onSuccess": {
+          "goldDelta": 30,
+          "boostDelta": 1,
+          "hitDiceDelta": 1,
+          "xpDelta": 40,
+          "log": "풀려난 정찰병이 감사의 표시로 30G·영감 +1·히트 다이스 +1을 건넸다."
+        },
+        "onFailure": {
+          "hpDelta": -3,
+          "xpDelta": 15,
+          "log": "경보 줄을 건드려 화살에 HP 3을 잃었다."
+        }
+      },
+      {
+        "id": "bend_bars",
+        "label": "근력으로 쇠창살을 힘껏 구부려 연다",
+        "stat": "STR",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "relicDrop": true,
+          "xpDelta": 45,
+          "log": "창살을 벌려 구출하자 정찰병이 숨겨둔 마법 유물을 건넸다."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "addCondition": "exhausted",
+          "xpDelta": 20,
+          "log": "창살이 부러지며 손목을 다쳐 HP 4를 잃고 탈진했다."
+        }
+      },
+      {
+        "id": "insight_check",
+        "label": "통찰로 정말 길드원인지 도플갱어인지 간파한다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 12,
+        "onSuccess": {
+          "goldDelta": 34,
+          "boostDelta": 1,
+          "xpDelta": 45,
+          "log": "변신한 도플갱어의 정체를 꿰뚫고 숨겨둔 34G와 영감 +1을 빼앗았다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 20,
+          "log": "방심한 사이 기습당해 HP 5를 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "fungal_spores",
+    "title": "발광 버섯의 포자 동굴",
+    "description": "천장에서 푸른 포자가 눈처럼 흩날린다. 깊게 들이마시면 환각에 빠지지만, 그 너머에 희귀 약초가 자란다.",
+    "tags": ["wild", "trap"],
+    "choices": [
+      {
+        "id": "con_save_spores",
+        "label": "건강 내성으로 포자를 참아내며 희귀 약초를 채집한다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 13,
+        "onSuccess": {
+          "hpDelta": 10,
+          "clearCondition": "poisoned",
+          "goldDelta": 24,
+          "xpDelta": 40,
+          "log": "만병통치 약초를 캐내 HP +10·중독 해제·24G를 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "addCondition": "poisoned",
+          "xpDelta": 20,
+          "log": "포자를 마셔 HP 5를 잃고 중독되었다."
+        }
+      },
+      {
+        "id": "nature_lore",
+        "label": "자연 지식으로 안전한 바람길을 읽어 통과한다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 12,
+        "advantageTag": "wild",
+        "onSuccess": {
+          "hpDelta": 6,
+          "hitDiceDelta": 1,
+          "xpDelta": 35,
+          "log": "포자를 피해 약초만 골라 HP +6과 히트 다이스 +1을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "xpDelta": 15,
+          "log": "바람 방향이 바뀌어 HP 4를 잃었다."
+        }
+      },
+      {
+        "id": "burn_spores",
+        "label": "불꽃으로 포자를 태워 길을 연다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "goldDelta": 28,
+          "spellSlotDelta": 1,
+          "xpDelta": 40,
+          "log": "포자가 화려하게 타오르며 숨겨진 28G와 마력(슬롯 +1)이 드러났다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "분진 폭발에 휘말려 HP 6을 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "portal_of_stars",
+    "title": "별빛 차원문",
+    "minFloor": 7,
+    "description": "석실 중앙에 은하수가 소용돌이치는 차원문이 열려 있다. 반대편에서 맑은 새벽 공기와 자유의 노래가 들린다.",
+    "tags": ["arcane", "rest"],
+    "choices": [
+      {
+        "id": "step_through",
+        "label": "차원문을 안정화해 지상의 새벽으로 귀환한다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 16,
+        "onSuccess": {
+          "ending": {
+            "id": "happy_starlight",
+            "title": "별빛을 건넌 귀환자",
+            "tone": "HAPPY",
+            "epilogue": "차원문을 완벽히 고정해 던전의 보물과 이야기를 안고 지상으로 돌아왔다. 주점마다 당신의 이름이 노래된다."
+          },
+          "log": "차원문을 안정적으로 통과해 별빛 아래 지상에 발을 디뎠다!"
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 25,
+          "log": "차원문이 흔들리며 닫혀 HP 6을 잃고 던전에 남았다."
+        }
+      },
+      {
+        "id": "harvest_starlight",
+        "label": "차원문 가장자리에서 별빛 마력만 갈무리한다",
+        "stat": "WIS",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "hpDelta": 8,
+          "spellSlotDelta": 2,
+          "boostDelta": 1,
+          "addCondition": "blessed",
+          "xpDelta": 50,
+          "log": "별빛이 스며들어 HP +8, 슬롯 +2, 영감 +1, 축복을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -4,
+          "xpDelta": 20,
+          "log": "차원의 틈에 스쳐 HP 4를 잃었다."
+        }
+      },
+      {
+        "id": "walk_deeper",
+        "label": "아직 끝이 아니다. 차원문을 등지고 더 깊은 층으로 내려간다",
+        "stat": "NONE",
+        "checkKind": "none",
+        "dc": 0,
+        "onSuccess": {
+          "boostDelta": 1,
+          "hitDiceDelta": 1,
+          "xpDelta": 30,
+          "log": "모험가의 각오를 다지며 영감 +1과 히트 다이스 +1을 얻었다."
+        },
+        "onFailure": {
+          "log": "더 깊은 어둠을 향해 발걸음을 옮겼다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "stone_golem_gate",
+    "title": "룬 석상 수문장",
+    "minFloor": 4,
+    "description": "거대한 화강암 골렘이 무거운 철문을 지키고 있다. 이마의 룬이 붉게 빛나며 암호를 요구한다.",
+    "tags": ["combat", "arcane"],
+    "choices": [
+      {
+        "id": "solve_riddle",
+        "label": "고대 드워프 수수께끼를 풀어 문을 열게 한다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "relicDrop": true,
+          "goldDelta": 25,
+          "xpDelta": 45,
+          "log": "골렘이 경의를 표하며 길을 열고 유물과 25G를 바쳤다."
+        },
+        "onFailure": {
+          "hpDelta": -6,
+          "xpDelta": 20,
+          "log": "오답과 함께 석상의 주먹이 날아와 HP 6을 잃었다."
+        }
+      },
+      {
+        "id": "shatter_core",
+        "label": "전투로 석상의 관절을 부수고 힘으로 돌파한다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 14,
+        "onSuccess": {
+          "goldDelta": 38,
+          "xpDelta": 50,
+          "log": "골렘의 핵을 부숴 38G 상당의 마력석을 챙겼다."
+        },
+        "onFailure": {
+          "hpDelta": -7,
+          "xpDelta": 20,
+          "log": "바위 팔에 맞아 HP 7을 잃었다."
+        }
+      },
+      {
+        "id": "climb_gap",
+        "label": "석상의 사각지대인 천장 틈으로 민첩하게 넘어간다",
+        "stat": "DEX",
+        "checkKind": "check",
+        "dc": 13,
+        "onSuccess": {
+          "goldDelta": 22,
+          "boostDelta": 1,
+          "xpDelta": 40,
+          "log": "싸우지 않고 통과해 22G와 영감 +1을 얻었다."
+        },
+        "onFailure": {
+          "hpDelta": -5,
+          "xpDelta": 15,
+          "log": "미끄러져 떨어지며 HP 5를 잃었다."
+        }
+      }
+    ]
+  },
+  {
+    "id": "red_dragon_hoard",
+    "title": "젊은 레드 드래곤의 보물굴",
+    "minFloor": 9,
+    "description": "금화 산 위에서 붉은 비늘의 드래곤이 눈을 떴다. 숨결마다 석실의 공기가 뜨겁게 일렁인다.",
+    "tags": ["combat", "social"],
+    "choices": [
+      {
+        "id": "slay_dragon",
+        "label": "화염 숨결을 뚫고 드래곤의 심장에 일격을 꽂는다",
+        "stat": "STR",
+        "checkKind": "combat",
+        "dc": 17,
+        "onSuccess": {
+          "ending": {
+            "id": "happy_dragonslayer",
+            "title": "붉은 용을 쓰러뜨린 영웅",
+            "tone": "HAPPY",
+            "epilogue": "용의 화염을 뚫고 심장을 꿰뚫었다. 산더미 같은 보물과 함께 당신은 대륙 최고의 드래곤 슬레이어로 영원히 기억된다."
+          },
+          "log": "거대한 레드 드래곤이 굉음과 함께 쓰러졌다!"
+        },
+        "onFailure": {
+          "hpDelta": -9,
+          "xpDelta": 35,
+          "log": "화염 브레스에 휩쓸려 HP 9를 잃고 바위 뒤로 피신했다."
+        }
+      },
+      {
+        "id": "dex_save_breath",
+        "label": "민첩 내성으로 화염을 피하며 보물 한 줌을 챙겨 달아난다",
+        "stat": "DEX",
+        "checkKind": "save",
+        "dc": 15,
+        "onSuccess": {
+          "goldDelta": 70,
+          "relicDrop": true,
+          "xpDelta": 65,
+          "log": "불길을 피해 유물과 70G를 챙겨 아슬아슬하게 빠져나왔다!"
+        },
+        "onFailure": {
+          "hpDelta": -8,
+          "xpDelta": 25,
+          "log": "열풍에 등을 데어 HP 8을 잃었다."
+        }
+      },
+      {
+        "id": "flatter_dragon",
+        "label": "용의 위엄을 찬미하며 금화 대신 지혜의 대화를 청한다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 15,
+        "advantageTag": "social",
+        "onSuccess": {
+          "relicDrop": true,
+          "boostDelta": 2,
+          "xpDelta": 65,
+          "log": "드래곤이 호탕하게 웃으며 보물 하나(유물)와 영감 +2를 내주었다."
+        },
+        "onFailure": {
+          "hpDelta": -7,
+          "goldDelta": -25,
+          "xpDelta": 25,
+          "log": "용의 분노를 사 25G를 바치고 HP 7을 잃은 채 물러났다."
+        }
+      },
+      {
+        "id": "pact_with_dragon",
+        "label": "용의 보물굴을 지키는 영원한 수호 기사가 되겠다고 맹세한다",
+        "stat": "CHA",
+        "checkKind": "check",
+        "dc": 14,
+        "onSuccess": {
+          "ending": {
+            "id": "bad_dragon_vassal",
+            "title": "황금굴의 종신 수호자",
+            "tone": "BAD",
+            "epilogue": "용의 인장이 갑옷에 새겨졌다. 살아남아 부를 누렸지만, 당신은 평생 붉은 용의 동굴을 벗어날 수 없게 되었다."
+          },
+          "log": "용의 맹세가 성립되며 보물굴의 문이 닫혔다."
+        },
+        "onFailure": {
+          "hpDelta": -8,
+          "xpDelta": 25,
+          "log": "드래곤이 비웃으며 꼬리로 쳐 HP 8을 잃었다."
         }
       }
     ]
   },
   {
     "id": "boss_icosahedron",
-    "title": "심연의 이십면체 수호자",
-    "description": "거대한 강철 이십면체가 스무 개의 눈을 뜨며 회전한다. 부수고 지상으로 돌아갈지, 뚫고 더 내려갈지, 왕좌를 뺏을지 선택의 순간이다.",
+    "title": "스무 면의 운명 수호자",
     "isBoss": true,
+    "description": "12층마다 나타나는 거대한 정이십면체 석상이 공중에 떠 있다. 각 면마다 빛나는 룬이 당신의 운명을 심판한다.",
+    "tags": ["combat", "arcane"],
     "choices": [
       {
         "id": "boss_return",
-        "label": "핵을 분쇄하고 지상 귀환문을 연다",
+        "label": "수호자의 핵심을 격파하고 지상으로 통하는 승리의 문을 연다",
         "stat": "STR",
+        "checkKind": "combat",
         "dc": 15,
         "onSuccess": {
-          "goldDelta": 100,
           "ending": {
             "id": "happy_dawn",
-            "title": "새벽의 귀환",
+            "title": "새벽을 연 던전 정복자",
             "tone": "HAPPY",
-            "epilogue": "이십면체 수호자가 산산조각 나며 차가운 새벽빛이 쏟아졌다. 당신은 전설이 되어 지상으로 걸어 나왔다."
+            "epilogue": "스무 면의 수호자가 빛으로 흩어지며 지상으로 통하는 황금 계단이 열렸다. 당신의 이름은 전설의 모험가로 영원히 새겨졌다."
           },
-          "log": "수호자의 핵이 부서지며 지상 통로가 활짝 열렸다!"
+          "log": "수호자의 핵심을 완벽히 격파하고 승리의 문을 열었다!"
         },
         "onFailure": {
-          "hpDelta": -6,
-          "log": "충격파에 튕겨 나가 HP 6을 잃었지만, 틈새를 넘어 더 깊은 층으로 떨어졌다."
+          "hpDelta": -7,
+          "xpDelta": 40,
+          "log": "수호자의 충격파에 밀려 HP 7을 잃었지만 균열 너머 다음 층으로 내려갔다."
         }
       },
       {
         "id": "boss_delve",
-        "label": "회전 틈새를 뚫고 더 깊은 심연으로 계속 돌파한다",
+        "label": "회전 주기를 간파해 유물을 탈취하고 더 깊은 심연으로 내려간다",
         "stat": "DEX",
+        "checkKind": "check",
         "dc": 14,
         "onSuccess": {
-          "goldDelta": 60,
-          "boostDelta": 1,
+          "goldDelta": 55,
           "relicDrop": true,
-          "log": "수호자를 제치고 유물·60G·보정 +1을 얻어 더 깊은 심연으로 내려간다!"
-        },
-        "onFailure": {
-          "hpDelta": -5,
-          "log": "광선에 스쳐 HP 5를 잃고 간신히 아래층으로 굴러 떨어졌다."
-        }
-      },
-      {
-        "id": "boss_usurp",
-        "label": "확률 술식을 탈취해 새 수호자가 된다",
-        "stat": "INT",
-        "dc": 14,
-        "onSuccess": {
-          "ending": {
-            "id": "bad_throne",
-            "title": "스무 눈의 왕좌",
-            "tone": "BAD",
-            "epilogue": "모든 확률을 손에 넣었지만, 몸은 강철 이십면체에 묶였다. 이제 다음 탐험가를 기다릴 뿐이다."
-          },
-          "log": "스무 개의 눈이 당신의 의지에 맞춰 빛나기 시작했다."
+          "hitDiceDelta": 1,
+          "spellSlotDelta": 1,
+          "xpDelta": 80,
+          "log": "수호자의 틈을 뚫어 유물·55G·히트 다이스 +1·슬롯 +1을 얻고 더 깊은 층으로 향한다!"
         },
         "onFailure": {
           "hpDelta": -6,
-          "log": "술식이 역류해 HP 6을 잃고 깊은 어둠으로 튕겨 나갔다."
+          "xpDelta": 35,
+          "log": "룬 광선에 스쳐 HP 6을 잃었지만 심연으로 내려가는 계단을 찾았다."
+        }
+      },
+      {
+        "id": "boss_commune",
+        "label": "정이십면체의 모든 면을 해독해 운명의 왕좌와 하나가 된다",
+        "stat": "INT",
+        "checkKind": "check",
+        "dc": 16,
+        "onSuccess": {
+          "ending": {
+            "id": "happy_architect",
+            "title": "운명의 주사위 설계자",
+            "tone": "HAPPY",
+            "epilogue": "정이십면체의 모든 확률을 손에 쥐었다. 당신은 미궁의 규칙을 새로 쓰는 신화적 현자가 되어 모든 모험가의 길잡이가 되었다."
+          },
+          "log": "스무 면의 룬을 완벽히 해독해 운명의 왕좌에 올랐다!"
+        },
+        "onFailure": {
+          "ending": {
+            "id": "bad_sealed_die",
+            "title": "이십면체에 봉인된 영혼",
+            "tone": "BAD",
+            "epilogue": "해독하지 못한 20번째 면이 열리며 당신의 영혼을 빨아들였다. 이제 다음 모험가가 굴릴 주사위 속에서 영원히 깨어 있다."
+          },
+          "log": "역류한 운명의 룬에 영혼이 석상 속으로 봉인되었다."
         }
       }
     ]
   },
   {
-    "id": "abyssal_crown",
-    "title": "심연의 유리 왕관",
-    "description": "끝없는 심연 한가운데 투명한 왕관이 떠 있다. 만지면 던전의 진실을 끝맺을 수도, 기억을 잃을 수도 있다.",
-    "minFloor": 15,
+    "id": "boss_abyssal_king",
+    "title": "심연의 검은 왕좌",
+    "isBoss": true,
+    "description": "끝없는 심연 바닥에 칠흑의 왕좌가 놓여 있다. 그림자 왕관이 당신을 향해 웅장한 목소리로 시험을 선포한다.",
+    "tags": ["combat", "undead", "social"],
     "choices": [
       {
-        "id": "purify_crown",
-        "label": "왕관의 술식을 정화해 던전을 영원히 해방한다",
-        "stat": "INT",
+        "id": "conquer_throne",
+        "label": "신성한 결의로 그림자 왕관을 정화하고 심연을 봉인한다",
+        "stat": "WIS",
+        "checkKind": "save",
         "dc": 15,
         "onSuccess": {
           "ending": {
-            "id": "happy_liberator",
-            "title": "심연의 해방자",
+            "id": "happy_paladin_dawn",
+            "title": "심연을 잠재운 빛의 수호자",
             "tone": "HAPPY",
-            "epilogue": "유리 왕관이 빛가루로 흩어지자 끝없던 던전이 고요히 잠들었다. 모든 갇힌 영혼이 자유를 되찾았다."
+            "epilogue": "검은 왕좌가 눈부신 빛으로 정화되며 미궁의 저주가 영원히 끝났다. 왕국은 당신의 헌신을 기려 기념비를 세웠다."
           },
-          "log": "완벽한 공명으로 던전의 저주가 단번에 풀렸다!"
+          "log": "어둠의 왕관을 정화하고 지상에 평화를 되찾았다!"
         },
         "onFailure": {
-          "ending": {
-            "id": "bad_glass",
-            "title": "유리 조각의 환상",
-            "tone": "BAD",
-            "epilogue": "깨진 왕관의 기억이 머릿속을 덮었다. 당신은 자신이 누구인지조차 잊은 채 끝없는 복도를 배회한다."
-          },
-          "log": "왕관이 산산조각 나며 하얀 안개가 시야를 삼켰다."
+          "hpDelta": -7,
+          "xpDelta": 40,
+          "log": "그림자의 파도에 밀려 HP 7을 잃었지만 심연의 다음 층으로 나아갔다."
         }
       },
       {
-        "id": "shatter_crown",
-        "label": "왕관을 깨부수고 끝없는 탐험을 이어간다",
-        "stat": "STR",
-        "dc": 14,
-        "onSuccess": {
-          "hpDelta": 6,
-          "goldDelta": 70,
-          "relicDrop": true,
-          "log": "왕관을 박살 내고 HP +6, 70G, 유물을 챙겨 더 깊이 내려간다!"
-        },
-        "onFailure": {
-          "hpDelta": -6,
-          "log": "반발력에 밀려 HP 6을 잃고 아래층으로 떨어졌다."
-        }
-      },
-      {
-        "id": "steal_gems",
-        "label": "왕관의 보석만 도려내고 심연으로 몸을 숨긴다",
-        "stat": "DEX",
+        "id": "plunder_crown",
+        "label": "왕좌의 보물만 챙긴 채 끝없는 모험을 계속한다",
+        "stat": "CHA",
+        "checkKind": "check",
         "dc": 14,
         "onSuccess": {
           "goldDelta": 65,
+          "relicDrop": true,
           "boostDelta": 2,
-          "log": "보석 65G와 보정 +2를 챙겨 다음 층으로 미끄러졌다."
+          "xpDelta": 85,
+          "log": "왕좌의 시험을 재치 있게 넘겨 유물·65G·영감 +2를 얻고 계속 나아간다!"
         },
         "onFailure": {
-          "hpDelta": -5,
-          "log": "날카로운 유리결에 베여 HP 5를 잃었다."
+          "hpDelta": -6,
+          "xpDelta": 35,
+          "log": "그림자 근위병의 반격에 HP 6을 잃고 통로로 빠져나왔다."
+        }
+      },
+      {
+        "id": "wear_shadow_crown",
+        "label": "검은 왕관을 머리에 쓰고 심연의 새로운 주인이 된다",
+        "stat": "CON",
+        "checkKind": "save",
+        "dc": 17,
+        "onSuccess": {
+          "hpDelta": 10,
+          "relicDrop": true,
+          "addCondition": "blessed",
+          "xpDelta": 90,
+          "log": "왕관의 저주를 육체로 억눌러 유물·HP +10·축복을 얻고 더 깊은 심연으로 간다!"
+        },
+        "onFailure": {
+          "ending": {
+            "id": "bad_shadow_king",
+            "title": "공허의 검은 군주",
+            "tone": "BAD",
+            "epilogue": "왕관의 어둠이 심장을 덮었다. 당신은 심연의 왕좌에 영원히 묶여 다음 도전자를 기다리는 보스가 되었다."
+          },
+          "log": "그림자 왕관이 자아를 삼키며 심연의 왕좌에 묶였다."
         }
       }
     ]
