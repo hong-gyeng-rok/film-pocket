@@ -273,4 +273,31 @@ test("2-step turn exposes deck flip, choose-draw prompt, real pi stealing, bomb 
 
   const nextRound = continueGo(n3, 12);
   assert.equal(nextRound.nagari, 1);
+
+  // 5) 상대가 스톱으로 승리했을 때 settlement에 패배 판정·상대 점수 내역·박·내 정산 손실이 명확히 기록됨
+  const aiWin = createGo(2, 21);
+  aiWin.turn = 1;
+  aiWin.phase = "resolve";
+  aiWin.seats[0].captured = [m1[2], m1[3]]; // 나: 피 2장 (피박 + 광박)
+  aiWin.seats[1].captured = [
+    HWATU[byBright("crane")].id,
+    HWATU[byBright("curtain")].id,
+    HWATU[byBright("moon")].id,
+    HWATU[byAnimal("warbler")].id,
+    HWATU[byAnimal("cuckoo")].id,
+    HWATU[byAnimal("geese")].id,
+  ]; // 맞은편: 3광(3점) + 고도리(5점) = 8점 (>= 7점)
+  aiWin.deck = [m5[0], m5[1]];
+  aiWin.log = ["맞은편: 8월 광 + 덱 3월 피 → 2장 먹음"];
+  const settled = advanceGo(aiWin);
+  assert.equal(settled.phase, "over");
+  assert.equal(settled.settlement?.kind, "loss");
+  assert.equal(settled.settlement?.winnerName, "맞은편");
+  assert.equal(settled.settlement?.reason, "스톱");
+  assert.equal(settled.settlement?.baseScore, 8);
+  assert.ok(settled.settlement?.myDelta && settled.settlement.myDelta < 0);
+  assert.ok(settled.settlement?.scoreBreakdown.some((line) => line.includes("광 3점")));
+  assert.ok(settled.settlement?.scoreBreakdown.some((line) => line.includes("고도리")));
+  const myRow = settled.settlement?.rows.find((row) => row.seatId === 0);
+  assert.ok(myRow?.baks.includes("광박"));
 });

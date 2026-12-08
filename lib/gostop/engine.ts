@@ -38,6 +38,27 @@ export type GsPlayer = {
   won: number;
 };
 
+export type GsSeatSettlement = {
+  seatId: number;
+  name: string;
+  delta: number;
+  score: number;
+  baks: string[];
+};
+
+export type GsSettlement = {
+  kind: "win" | "loss" | "nagari";
+  winnerId: number | null;
+  winnerName: string | null;
+  reason: string;
+  baseScore: number;
+  scoreBreakdown: string[];
+  multipliers: string[];
+  myDelta: number;
+  rows: GsSeatSettlement[];
+  finalAction: string | null;
+};
+
 export type GsState = {
   v: 2;
   players: number;
@@ -55,6 +76,7 @@ export type GsState = {
   nagari: number;
   endedByNagari: boolean;
   winnerId: number | null;
+  settlement?: GsSettlement | null;
   message: string;
   log: string[];
   seed: number;
@@ -289,11 +311,15 @@ function eventTag(events: GsEvent[]) {
   return labels.join("·");
 }
 
-function pay(state: GsState, winnerId: number, overrideBase?: number, reason?: string) {
+function pay(state: GsState, winnerId: number, overrideBase?: number, reason = "스톱") {
   const winner = state.seats[winnerId];
   const mine = scoreSeat(winner);
   const base = overrideBase ?? mine.total;
+  const finalAction = state.log[0] ?? null;
+  const rows: GsSeatSettlement[] = [];
   let gained = 0;
+  let myDelta = 0;
+
   for (const loser of state.seats) {
     if (loser.id === winnerId) continue;
     const theirs = scoreSeat(loser);
@@ -310,27 +336,106 @@ function pay(state: GsState, winnerId: number, overrideBase?: number, reason?: s
       players: state.players,
       nagari: state.nagari,
     });
+    const baks = [
+      result.piBak ? "피박" : "",
+      result.brightBak ? "광박" : "",
+      result.animalBak ? "멍따" : "",
+      result.goBak > 1 ? "고박" : "",
+    ].filter(Boolean);
     loser.won -= result.total;
     gained += result.total;
+    if (loser.id === 0) myDelta = -result.total;
+    rows.push({
+      seatId: loser.id,
+      name: loser.name,
+      delta: -result.total,
+      score: theirs.total,
+      baks,
+    });
   }
+
   winner.won += gained;
+  if (winnerId === 0) myDelta = gained;
+  rows.unshift({
+    seatId: winner.id,
+    name: winner.name,
+    delta: gained,
+    score: base,
+    baks: [],
+  });
+
+  const scoreBreakdown: string[] = [];
+  if (overrideBase != null) {
+    scoreBreakdown.push(`${reason} ${base}점`);
+  } else {
+    if (mine.bright > 0) scoreBreakdown.push(`광 ${mine.bright}점`);
+    if (mine.animal > 0) scoreBreakdown.push(`${mine.godori ? "고도리·" : ""}열끗 ${mine.animal}점`);
+    if (mine.ribbon > 0) {
+      const dans = [mine.hong ? "홍단" : "", mine.cheong ? "청단" : "", mine.cho ? "초단" : ""].filter(Boolean);
+      scoreBreakdown.push(`${dans.length ? `${dans.join("·")}·` : ""}띠 ${mine.ribbon}점`);
+    }
+    if (mine.pi > 0) scoreBreakdown.push(`피 ${mine.pi}점 (${mine.piCount}장)`);
+  }
+
+  const multipliers: string[] = [];
+  if (!overrideBase) {
+    if (winner.gos >= 3) multipliers.push(`${winner.gos}고 (+${winner.gos} · ×${2 ** (winner.gos - 2)})`);
+    else if (winner.gos > 0) multipliers.push(`${winner.gos}고 (+${winner.gos})`);
+    if (winner.shakes > 0) multipliers.push(`흔들·폭탄 ×${2 ** winner.shakes}`);
+  }
+  if (state.nagari > 0) multipliers.push(`나가리 ×${nagariMultiplier(state.nagari)}`);
+
   state.peak = Math.max(state.peak, state.seats[0].won);
   state.phase = "over";
   state.turnAction = null;
   state.endedByNagari = false;
   state.winnerId = winnerId;
-  const note = reason ? `${reason} · ` : "";
-  pushLog(state, `${winner.name} ${note}${base}점, 정산 +${gained}`);
+  state.settlement = {
+    kind: winnerId === 0 ? "win" : "loss",
+    winnerId,
+    winnerName: winner.name,
+    reason,
+    baseScore: base,
+    scoreBreakdown,
+    multipliers,
+    myDelta,
+    rows,
+    finalAction,
+  };
+  if (winnerId === 0) {
+    pushLog(state, `승리! ${reason} · ${base}점 (내 정산 +${gained})`);
+  } else {
+    pushLog(state, `패배 · ${winner.name} ${reason} (${base}점, 내 정산 ${myDelta})`);
+  }
   return state;
 }
 
 function finishNagari(state: GsState) {
+  const finalAction = state.log[0] ?? null;
   state.nagari += 1;
   state.endedByNagari = true;
   state.winnerId = null;
   state.turnAction = null;
   state.phase = "over";
-  pushLog(state, `나가리! 다음 판 ×${nagariMultiplier(state.nagari)}`);
+  state.settlement = {
+    kind: "nagari",
+    winnerId: null,
+    winnerName: null,
+    reason: "나가리",
+    baseScore: 0,
+    scoreBreakdown: [],
+    multipliers: [`다음 판 ×${nagariMultiplier(state.nagari)}`],
+    myDelta: 0,
+    rows: state.seats.map((seat) => ({
+      seatId: seat.id,
+      name: seat.name,
+      delta: 0,
+      score: scoreSeat(seat).total,
+      baks: [],
+    })),
+    finalAction,
+  };
+  pushLog(state, `나가리! 아무도 나지 못함 (다음 판 ×${nagariMultiplier(state.nagari)})`);
   return state;
 }
 
@@ -631,7 +736,7 @@ function afterResolve(state: GsState): GsState {
   if (score.total >= threshold && score.total > seat.scoreAtGo) {
     const canContinue = hasTurnsLeft(seat) && state.deck.length > 0;
     if (!canContinue) {
-      return pay(state, seat.id);
+      return pay(state, seat.id, undefined, "마지막 패 승리");
     }
     if (!seat.human) {
       state.phase = "decide";
@@ -655,7 +760,7 @@ export function decideGo(state: GsState, go: boolean): GsState {
     pushLog(next, `${seat.name} ${seat.gos}고!`);
     return passTurn(next);
   }
-  return pay(next, seat.id);
+  return pay(next, seat.id, undefined, "스톱");
 }
 
 function rankPlay(id: number, field: number[], choice: number | null) {

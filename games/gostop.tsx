@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { PlayControlSlot } from "@/components/play-controls";
 import { PixelIcon } from "@/components/pixel-icon";
 import { RulesSheet } from "@/components/rules-sheet";
@@ -130,6 +130,7 @@ function HwatuButton({
 export function GoStopGame({ paused, onScore }: GameProps) {
   const save = useSave();
   const table = isGo(save.blobs.gostop) ? save.blobs.gostop : null;
+  const [peekSeed, setPeekSeed] = useState<number | null>(null);
   const scoreRef = useLatest(onScore);
 
   useEffect(() => {
@@ -365,15 +366,118 @@ export function GoStopGame({ paused, onScore }: GameProps) {
                 </div>
               </div>
             ) : null}
-            {table.phase === "over" ? (
-              <button type="button" className="film-btn" onClick={() => { writeBlob("gostop", continueGo(table, nowMs() >>> 0)); fx("tap"); }}>
-                다음 판
-              </button>
+            {table.phase === "over" && peekSeed === table.seed ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="film-btn ghost" onClick={() => setPeekSeed(null)}>
+                  결과 보기
+                </button>
+                <button type="button" className="film-btn" onClick={() => { setPeekSeed(null); writeBlob("gostop", continueGo(table, nowMs() >>> 0)); fx("tap"); }}>
+                  다음 판
+                </button>
+              </div>
             ) : null}
           </div>
         </PlayControlSlot>
         <RulesSheet title="규칙" lines={RULES} />
       </div>
+      {table.phase === "over" && !paused && peekSeed !== table.seed ? (() => {
+        const s = table.settlement;
+        const kind = s?.kind ?? (table.endedByNagari ? "nagari" : table.winnerId === 0 ? "win" : "loss");
+        const title =
+          kind === "win"
+            ? "승리!"
+            : kind === "nagari"
+              ? "나가리 (무승부)"
+              : `패배 · ${s?.winnerName ?? "상대"} 승리`;
+        const subtitle =
+          kind === "win"
+            ? `내가 ${s?.reason ?? "스톱"} · 기본 ${s?.baseScore ?? 0}점`
+            : kind === "nagari"
+              ? `아무도 나지 못함 · 다음 판 ×${nagariMultiplier(table.nagari)}`
+              : `${s?.winnerName ?? "상대"} ${s?.reason ?? "스톱"} · 기본 ${s?.baseScore ?? 0}점`;
+        const myDelta = s?.myDelta ?? 0;
+        const deltaLabel =
+          kind === "nagari"
+            ? "점수 변동 없음"
+            : `내 정산 ${myDelta >= 0 ? `+${myDelta}` : `${myDelta}`}점 (누적 ${mine.won}점)`;
+
+        return (
+          <div className="result-scrim" data-testid="gostop-result">
+            <div className="result-card setup">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="px-2 py-0.5 text-xs font-black"
+                  style={{
+                    background: kind === "win" ? "var(--dmg-ink)" : "var(--dmg-soft)",
+                    color: kind === "win" ? "var(--dmg-lcd)" : "var(--dmg-ink)",
+                    border: "2px solid var(--dmg-ink)",
+                  }}
+                >
+                  {kind === "win" ? "WIN" : kind === "nagari" ? "DRAW" : "LOSE"}
+                </span>
+                <span className="text-xs font-black text-ember">{subtitle}</span>
+              </div>
+
+              <h2 className="mt-2 text-2xl font-black">{title}</h2>
+              <p className="mt-1 text-base font-black">{deltaLabel}</p>
+
+              {s?.scoreBreakdown.length ? (
+                <div className="mt-2.5 flex flex-wrap gap-1 text-[11px] font-bold">
+                  {s.scoreBreakdown.map((item) => (
+                    <span key={item} className="d20-pill">{item}</span>
+                  ))}
+                  {s.multipliers.map((item) => (
+                    <span key={item} className="d20-pill">{item}</span>
+                  ))}
+                </div>
+              ) : null}
+
+              {s?.rows.length ? (
+                <ul className="mt-2.5 flex flex-col gap-1 border-t-2 border-accent pt-2 text-xs font-bold">
+                  {s.rows.map((row) => (
+                    <li key={row.seatId} className="flex items-center justify-between gap-2">
+                      <span>
+                        {row.name} ({row.score}점)
+                        {row.baks.length ? ` · ${row.baks.join("·")}` : ""}
+                      </span>
+                      <span className="font-black">
+                        {row.delta > 0 ? `+${row.delta}` : row.delta < 0 ? `${row.delta}` : "0"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              {s?.finalAction ? (
+                <p className="mt-2 border-t-2 border-line pt-1.5 text-[11px] font-bold text-dim">
+                  마지막 수 · {s.finalAction}
+                </p>
+              ) : null}
+
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  className="film-btn ghost"
+                  onClick={() => setPeekSeed(table.seed)}
+                >
+                  판 보기
+                </button>
+                <button
+                  type="button"
+                  className="film-btn"
+                  onClick={() => {
+                    setPeekSeed(null);
+                    writeBlob("gostop", continueGo(table, nowMs() >>> 0));
+                    fx("tap");
+                  }}
+                >
+                  다음 판
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
     </div>
   );
 
